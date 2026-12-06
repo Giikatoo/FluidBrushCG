@@ -1,0 +1,8 @@
+[vulkan error] vkCmdFillBuffer(): WRITE_AFTER_WRITE hazard detected. vkCmdFillBuffer writes to dstBuffer VkBuffer 0x30000000003, which was previously written by another vkCmdFillBuffer command. 
+No sufficient synchronization is present to ensure that a write (VK_ACCESS_2_TRANSFER_WRITE_BIT) at VK_PIPELINE_STAGE_2_CLEAR_BIT does not conflict with a prior write of the same type at the same stage.
+Buffer access region: {
+  offset = 0
+  size = 4
+}
+
+Synchronization probe recorded two conflicting fills; not submitted

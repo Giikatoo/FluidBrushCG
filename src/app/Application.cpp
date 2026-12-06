@@ -80,7 +80,7 @@ Application::Application(const ApplicationOptions& options)
     : options_(options),
       window_(kInitialWidth, kInitialHeight, "FluidBrushCG"),
       context_(window_, options.validation),
-      swapchain_(context_, window_),
+      swapchain_(context_, window_, options.noVsync),
       renderer_(context_, initialCanvasExtent(options, swapchain_.extent()),
                 swapchain_.format(), options.sourceImage) {
     try {
@@ -101,8 +101,10 @@ Application::Application(const ApplicationOptions& options)
     }
 
     const VkExtent2D canvas = renderer_.extent();
-    std::printf("GPU: %s\nValidation: %s\nSwapchain: %ux%u, Canvas: %ux%u, %u images\n",
+    std::printf("GPU: %s\nValidation: %s\nPresent mode: %s\n"
+                "Swapchain: %ux%u, Canvas: %ux%u, %u images\n",
                 context_.deviceName().c_str(), context_.validationEnabled() ? "on" : "off",
+                swapchain_.presentMode() == VK_PRESENT_MODE_IMMEDIATE_KHR ? "immediate" : "fifo",
                 swapchain_.extent().width, swapchain_.extent().height, canvas.width, canvas.height,
                 swapchain_.imageCount());
     std::puts("Controls: left drag draws; [ and ] change brush size; R resets; Esc quits.");
@@ -242,6 +244,11 @@ void Application::createProfileResources() {
                    << "# vendor_id=" << properties.vendorID << '\n'
                    << "# device_id=" << properties.deviceID << '\n'
                    << "# driver_version=" << properties.driverVersion << '\n'
+                   << "# present_mode="
+                   << (swapchain_.presentMode() == VK_PRESENT_MODE_IMMEDIATE_KHR ? "immediate"
+                                                                                 : "fifo")
+                   << '\n'
+                   << "# validation=" << (context_.validationEnabled() ? "on" : "off") << '\n'
                    << "# timestamp_period_ns=" << timestampPeriodNanoseconds_ << '\n'
                    << "# warmup_frames=" << options_.warmupFrames << '\n'
                    << "# initial_epsilon=" << options_.brushRadius << '\n'

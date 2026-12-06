@@ -1,0 +1,5 @@
+GPU: NVIDIA GeForce RTX 4060 Laptop GPU
+Validation: on
+Present mode: immediate
+Swapchain: 1280x720, Canvas: 1280x720, 3 images
+Controls: left drag draws; [ and ] change brush size; R resets; Esc quits.

@@ -1,0 +1,39 @@
+{
+  "settings": {
+    "width": 64,
+    "height": 36,
+    "segments": 8,
+    "epsilon": 0.07,
+    "alpha": 0.1,
+    "reference_alpha": 0.025,
+    "reference": "CPU float64 adaptive midpoint, same kernel and mask",
+    "metric_scope": "CPU methods use float64; optional GPU metrics use the captured RGBA8 canvas converted to RGB",
+    "affected_region": "pixels whose CPU reference reverse path enters 10 brush radii of a segment",
+    "affected_pixels": 1318
+  },
+  "adaptive_midpoint": {
+    "mse": 3.783742440754282e-09,
+    "psnr_db": 84.22078433677784,
+    "global_ssim": 0.9999999618273316
+  },
+  "adaptive_euler_baseline": {
+    "mse": 4.018046606535652e-05,
+    "psnr_db": 43.95985030045743,
+    "global_ssim": 0.9995945163743073
+  },
+  "gpu_capture_vs_reference": {
+    "mse": 4.1397569051245575e-05,
+    "psnr_db": 43.830251607783055,
+    "global_ssim": 0.9995827459934014
+  },
+  "gpu_capture_vs_reference_affected": {
+    "mse": 7.137981020921387e-05,
+    "psnr_db": 41.464246111183904,
+    "global_ssim": 0.9993411434764125
+  },
+  "gpu_capture_vs_cpu_midpoint": {
+    "mse": 4.147511823562313e-05,
+    "psnr_db": 43.82212367232342,
+    "global_ssim": 0.9995819684212718
+  }
+}

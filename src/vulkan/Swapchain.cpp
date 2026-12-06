@@ -34,8 +34,8 @@ VkExtent2D chooseExtent(const VkSurfaceCapabilitiesKHR& caps, VkExtent2D framebu
 
 }  // namespace
 
-Swapchain::Swapchain(const VulkanContext& context, const Window& window)
-    : context_(context), window_(window) {
+Swapchain::Swapchain(const VulkanContext& context, const Window& window, bool noVsync)
+    : context_(context), window_(window), noVsync_(noVsync) {
     create();
 }
 
@@ -65,6 +65,22 @@ void Swapchain::create() {
     vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &formatCount, formats.data());
     const VkSurfaceFormatKHR surfaceFormat = chooseSurfaceFormat(formats);
 
+    VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
+    if (noVsync_) {
+        uint32_t modeCount = 0;
+        vkCheck(vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, &modeCount,
+                                                         nullptr),
+                "vkGetPhysicalDeviceSurfacePresentModesKHR");
+        std::vector<VkPresentModeKHR> modes(modeCount);
+        vkCheck(vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, &modeCount,
+                                                         modes.data()),
+                "vkGetPhysicalDeviceSurfacePresentModesKHR");
+        if (std::find(modes.begin(), modes.end(), VK_PRESENT_MODE_IMMEDIATE_KHR) == modes.end()) {
+            throw std::runtime_error("--no-vsync requires immediate present mode, which is unsupported");
+        }
+        presentMode = VK_PRESENT_MODE_IMMEDIATE_KHR;
+    }
+
     const VkExtent2D extent = chooseExtent(caps, window_.framebufferExtent());
     if (extent.width == 0 || extent.height == 0) {
         throw std::runtime_error("Cannot create a swapchain with a zero-sized surface");
@@ -92,7 +108,7 @@ void Swapchain::create() {
     createInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
     createInfo.preTransform = caps.currentTransform;
     createInfo.compositeAlpha = compositeAlpha;
-    createInfo.presentMode = VK_PRESENT_MODE_FIFO_KHR;  // Always available; vsynced.
+    createInfo.presentMode = presentMode;
     createInfo.clipped = VK_TRUE;
     createInfo.oldSwapchain = swapchain_;
 
@@ -137,6 +153,7 @@ void Swapchain::create() {
     }
     swapchain_ = newSwapchain;
     format_ = surfaceFormat.format;
+    presentMode_ = presentMode;
     extent_ = extent;
     images_ = std::move(images);
     views_ = std::move(views);

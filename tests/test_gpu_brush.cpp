@@ -109,9 +109,86 @@ void checkPixel(const std::vector<char>& capture, size_t width, size_t x, size_t
     }
 }
 
+// Deliberately omit a barrier to verify that synchronization validation is active.
+void runSyncValidationProbe(const VulkanContext& context) {
+    const VkDevice device = context.device();
+    VkBufferCreateInfo bufferInfo{};
+    bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+    bufferInfo.size = 4;
+    bufferInfo.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    VkBuffer buffer = VK_NULL_HANDLE;
+    vkCheck(vkCreateBuffer(device, &bufferInfo, nullptr, &buffer), "vkCreateBuffer(probe)");
+
+    VkMemoryRequirements requirements{};
+    vkGetBufferMemoryRequirements(device, buffer, &requirements);
+    VkPhysicalDeviceMemoryProperties properties{};
+    vkGetPhysicalDeviceMemoryProperties(context.physicalDevice(), &properties);
+    uint32_t memoryType = 0;
+    while (memoryType < properties.memoryTypeCount &&
+           (requirements.memoryTypeBits & (1U << memoryType)) == 0) {
+        ++memoryType;
+    }
+    if (memoryType == properties.memoryTypeCount) {
+        vkDestroyBuffer(device, buffer, nullptr);
+        throw std::runtime_error("No memory type for synchronization probe");
+    }
+    VkMemoryAllocateInfo allocation{};
+    allocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    allocation.allocationSize = requirements.size;
+    allocation.memoryTypeIndex = memoryType;
+    VkDeviceMemory memory = VK_NULL_HANDLE;
+    VkCommandPool pool = VK_NULL_HANDLE;
+    try {
+        vkCheck(vkAllocateMemory(device, &allocation, nullptr, &memory),
+                "vkAllocateMemory(probe)");
+        vkCheck(vkBindBufferMemory(device, buffer, memory, 0), "vkBindBufferMemory(probe)");
+        VkCommandPoolCreateInfo poolInfo{};
+        poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+        poolInfo.queueFamilyIndex = context.queueFamily();
+        vkCheck(vkCreateCommandPool(device, &poolInfo, nullptr, &pool), "vkCreateCommandPool(probe)");
+        VkCommandBufferAllocateInfo commandInfo{};
+        commandInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+        commandInfo.commandPool = pool;
+        commandInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        commandInfo.commandBufferCount = 1;
+        VkCommandBuffer command = VK_NULL_HANDLE;
+        vkCheck(vkAllocateCommandBuffers(device, &commandInfo, &command),
+                "vkAllocateCommandBuffers(probe)");
+        VkCommandBufferBeginInfo begin{};
+        begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+        vkCheck(vkBeginCommandBuffer(command, &begin), "vkBeginCommandBuffer(probe)");
+        vkCmdFillBuffer(command, buffer, 0, 4, 0);
+        vkCmdFillBuffer(command, buffer, 0, 4, 1);
+        vkCheck(vkEndCommandBuffer(command), "vkEndCommandBuffer(probe)");
+        std::cout << "Synchronization probe recorded two conflicting fills; not submitted\n";
+    } catch (...) {
+        vkDestroyCommandPool(device, pool, nullptr);
+        vkDestroyBuffer(device, buffer, nullptr);
+        vkFreeMemory(device, memory, nullptr);
+        throw;
+    }
+    vkDestroyCommandPool(device, pool, nullptr);
+    vkDestroyBuffer(device, buffer, nullptr);
+    vkFreeMemory(device, memory, nullptr);
+}
+
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]) == "--sync-probe") {
+        try {
+            Window window(128, 72, "FluidBrushCG synchronization probe");
+            VulkanContext context(window, true);
+            if (!context.validationEnabled()) {
+                throw std::runtime_error("Validation layer is not enabled");
+            }
+            runSyncValidationProbe(context);
+            return 0;
+        } catch (const std::exception& error) {
+            std::cerr << "Synchronization probe failed: " << error.what() << '\n';
+            return 1;
+        }
+    }
     namespace fs = std::filesystem;
     const auto suffix = std::chrono::steady_clock::now().time_since_epoch().count();
     const fs::path directory = fs::temp_directory_path() /

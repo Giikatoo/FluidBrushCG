@@ -22,6 +22,7 @@ struct ApplicationOptions {
     float brushRadius = BrushRenderer::kBrushEpsilon;
     bool validation = false;
     bool eulerBaseline = false;
+    bool noVsync = false;
     std::string profileCsv;
     std::string capturePpm;
     std::string sourceImage;

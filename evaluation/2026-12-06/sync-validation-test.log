@@ -1,0 +1,261 @@
+UpdateCTestConfiguration  from :C:/Users/Admin/Desktop/Uni/y3-1/Com graph/FluidBrushCG/out/brush-milestone/DartConfiguration.tcl
+Parse Config file:C:/Users/Admin/Desktop/Uni/y3-1/Com graph/FluidBrushCG/out/brush-milestone/DartConfiguration.tcl
+Test project C:/Users/Admin/Desktop/Uni/y3-1/Com graph/FluidBrushCG/out/brush-milestone
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: gpu_brush_radius
+
+1: Test command: "C:\Users\Admin\Desktop\Uni\y3-1\Com graph\FluidBrushCG\out\brush-milestone\FluidBrushGpuTest.exe"
+1: Working Directory: C:/Users/Admin/Desktop/Uni/y3-1/Com graph/FluidBrushCG/out/brush-milestone
+1: Test timeout computed to be: 1500
+1: [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
+1: [Vulkan Loader] LAYER:             In following locations:
+1: [Vulkan Loader] LAYER:             Found no files
+1: [Vulkan Loader] LAYER:          Checking for Layer Manifest files in Registry at HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\ProgramData\obs-studio-hook\obs-vulkan64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamOverlayVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamFossilizeVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
+1: [Vulkan Loader] LAYER:             In following locations:
+1: [Vulkan Loader] LAYER:             Found no files
+1: [Vulkan Loader] LAYER:          Checking for Layer Manifest files in Registry at HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\ProgramData\obs-studio-hook\obs-vulkan64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamOverlayVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamFossilizeVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
+1: [Vulkan Loader] LAYER:             In following locations:
+1: [Vulkan Loader] LAYER:             Found no files
+1: [Vulkan Loader] LAYER:          Checking for Layer Manifest files in Registry at HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\ProgramData\obs-studio-hook\obs-vulkan64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamOverlayVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamFossilizeVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
+1: [Vulkan Loader] LAYER:             In following locations:
+1: [Vulkan Loader] LAYER:             Found no files
+1: [Vulkan Loader] LAYER:          Checking for Layer Manifest files in Registry at HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\ProgramData\obs-studio-hook\obs-vulkan64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamOverlayVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamFossilizeVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
+1: [Vulkan Loader] LAYER:             In following locations:
+1: [Vulkan Loader] LAYER:             Found no files
+1: [Vulkan Loader] LAYER:          Checking for Layer Manifest files in Registry at HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\ProgramData\obs-studio-hook\obs-vulkan64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamOverlayVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamFossilizeVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
+1: [Vulkan Loader] LAYER:             In following locations:
+1: [Vulkan Loader] LAYER:             Found no files
+1: [Vulkan Loader] LAYER:          Checking for Layer Manifest files in Registry at HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\ProgramData\obs-studio-hook\obs-vulkan64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamOverlayVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamFossilizeVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] LAYER:          Searching for explicit layer manifest files
+1: [Vulkan Loader] LAYER:             In following locations:
+1: [Vulkan Loader] LAYER:             Found no files
+1: [Vulkan Loader] LAYER:          Checking for Layer Manifest files in Registry at HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers
+1: [Vulkan Loader] INFO | LAYER:   windows_get_device_registry_files: opening device PCI\VEN_10DE&DEV_28A0&SUBSYS_90071458&REV_A1\4&1966c5ad&0&0008
+1: [Vulkan Loader] INFO | LAYER:   windows_get_device_registry_files: Opening child device 4 - DISPLAY\XMI23C3\5&17E6E066&0&UID4354
+1: [Vulkan Loader] DEBUG | LAYER:  windows_get_device_registry_files: GUID for 4 is not SoftwareComponent skipping
+1: [Vulkan Loader] INFO | LAYER:   windows_get_device_registry_files: opening device PCI\VEN_8086&DEV_A7A0&SUBSYS_90071458&REV_04\3&11583659&0&10
+1: [Vulkan Loader] INFO | LAYER:   windows_get_device_registry_files: Opening child device 5 - SWD\DRIVERENUM\IGCC&4&1483ABD2&0
+1: [Vulkan Loader] INFO | LAYER:   windows_get_device_registry_files: Opening child device 6 - DISPLAY\BOE0A3B\4&1483ABD2&0&UID8388688
+1: [Vulkan Loader] DEBUG | LAYER:  windows_get_device_registry_files: GUID for 6 is not SoftwareComponent skipping
+1: [Vulkan Loader] LAYER:          windows_get_device_registry_files: found no registry files
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_api_dump.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_gfxreconstruct.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_synchronization2.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_validation.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_monitor.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_screenshot.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_profiles.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_shader_object.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_crash_diagnostic.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
+1: [Vulkan Loader] LAYER:             In following locations:
+1: [Vulkan Loader] LAYER:             Found no files
+1: [Vulkan Loader] LAYER:          Checking for Layer Manifest files in Registry at HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\ProgramData\obs-studio-hook\obs-vulkan64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamOverlayVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamFossilizeVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
+1: [Vulkan Loader] LAYER:             In following locations:
+1: [Vulkan Loader] LAYER:             Found no files
+1: [Vulkan Loader] LAYER:          Checking for Layer Manifest files in Registry at HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\ProgramData\obs-studio-hook\obs-vulkan64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamOverlayVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamFossilizeVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] LAYER:          Searching for explicit layer manifest files
+1: [Vulkan Loader] LAYER:             In following locations:
+1: [Vulkan Loader] LAYER:             Found no files
+1: [Vulkan Loader] LAYER:          Checking for Layer Manifest files in Registry at HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers
+1: [Vulkan Loader] INFO | LAYER:   windows_get_device_registry_files: opening device PCI\VEN_10DE&DEV_28A0&SUBSYS_90071458&REV_A1\4&1966c5ad&0&0008
+1: [Vulkan Loader] INFO | LAYER:   windows_get_device_registry_files: Opening child device 4 - DISPLAY\XMI23C3\5&17E6E066&0&UID4354
+1: [Vulkan Loader] DEBUG | LAYER:  windows_get_device_registry_files: GUID for 4 is not SoftwareComponent skipping
+1: [Vulkan Loader] INFO | LAYER:   windows_get_device_registry_files: opening device PCI\VEN_8086&DEV_A7A0&SUBSYS_90071458&REV_04\3&11583659&0&10
+1: [Vulkan Loader] INFO | LAYER:   windows_get_device_registry_files: Opening child device 5 - SWD\DRIVERENUM\IGCC&4&1483ABD2&0
+1: [Vulkan Loader] INFO | LAYER:   windows_get_device_registry_files: Opening child device 6 - DISPLAY\BOE0A3B\4&1483ABD2&0&UID8388688
+1: [Vulkan Loader] DEBUG | LAYER:  windows_get_device_registry_files: GUID for 6 is not SoftwareComponent skipping
+1: [Vulkan Loader] LAYER:          windows_get_device_registry_files: found no registry files
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_api_dump.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_gfxreconstruct.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_synchronization2.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_validation.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_monitor.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_screenshot.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_profiles.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_shader_object.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_crash_diagnostic.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
+1: [Vulkan Loader] LAYER:             In following locations:
+1: [Vulkan Loader] LAYER:             Found no files
+1: [Vulkan Loader] LAYER:          Checking for Layer Manifest files in Registry at HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\ProgramData\obs-studio-hook\obs-vulkan64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamOverlayVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamFossilizeVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
+1: [Vulkan Loader] LAYER:             In following locations:
+1: [Vulkan Loader] LAYER:             Found no files
+1: [Vulkan Loader] LAYER:          Checking for Layer Manifest files in Registry at HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\ProgramData\obs-studio-hook\obs-vulkan64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamOverlayVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamFossilizeVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
+1: [Vulkan Loader] LAYER:             In following locations:
+1: [Vulkan Loader] LAYER:             Found no files
+1: [Vulkan Loader] LAYER:          Checking for Layer Manifest files in Registry at HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\ProgramData\obs-studio-hook\obs-vulkan64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamOverlayVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamFossilizeVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
+1: [Vulkan Loader] LAYER:             In following locations:
+1: [Vulkan Loader] LAYER:             Found no files
+1: [Vulkan Loader] LAYER:          Checking for Layer Manifest files in Registry at HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\ProgramData\obs-studio-hook\obs-vulkan64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamOverlayVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamFossilizeVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
+1: [Vulkan Loader] LAYER:             In following locations:
+1: [Vulkan Loader] LAYER:             Found no files
+1: [Vulkan Loader] LAYER:          Checking for Layer Manifest files in Registry at HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\ProgramData\obs-studio-hook\obs-vulkan64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamOverlayVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\Program Files (x86)\Steam\SteamFossilizeVulkanLayer64.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ImplicitLayers"
+1: [Vulkan Loader] LAYER:          Searching for explicit layer manifest files
+1: [Vulkan Loader] LAYER:             In following locations:
+1: [Vulkan Loader] LAYER:             Found no files
+1: [Vulkan Loader] LAYER:          Checking for Layer Manifest files in Registry at HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers
+1: [Vulkan Loader] INFO | LAYER:   windows_get_device_registry_files: opening device PCI\VEN_10DE&DEV_28A0&SUBSYS_90071458&REV_A1\4&1966c5ad&0&0008
+1: [Vulkan Loader] INFO | LAYER:   windows_get_device_registry_files: Opening child device 4 - DISPLAY\XMI23C3\5&17E6E066&0&UID4354
+1: [Vulkan Loader] DEBUG | LAYER:  windows_get_device_registry_files: GUID for 4 is not SoftwareComponent skipping
+1: [Vulkan Loader] INFO | LAYER:   windows_get_device_registry_files: opening device PCI\VEN_8086&DEV_A7A0&SUBSYS_90071458&REV_04\3&11583659&0&10
+1: [Vulkan Loader] INFO | LAYER:   windows_get_device_registry_files: Opening child device 5 - SWD\DRIVERENUM\IGCC&4&1483ABD2&0
+1: [Vulkan Loader] INFO | LAYER:   windows_get_device_registry_files: Opening child device 6 - DISPLAY\BOE0A3B\4&1483ABD2&0&UID8388688
+1: [Vulkan Loader] DEBUG | LAYER:  windows_get_device_registry_files: GUID for 6 is not SoftwareComponent skipping
+1: [Vulkan Loader] LAYER:          windows_get_device_registry_files: found no registry files
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_api_dump.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_gfxreconstruct.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_synchronization2.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_validation.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_monitor.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_screenshot.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_profiles.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_shader_object.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] INFO | LAYER:   Located json file "C:\VulkanSDK\1.4.363.0\Bin\VkLayer_crash_diagnostic.json" from registry "HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers"
+1: [Vulkan Loader] DEBUG | LAYER:  Loading layer library C:\VulkanSDK\1.4.363.0\Bin\.\VkLayer_khronos_validation.dll
+1: [Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_validation.dll)
+1: [Vulkan Loader] DEBUG | LAYER:  Loading layer library C:\ProgramData\obs-studio-hook\.\graphics-hook64.dll
+1: [Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_OBS_HOOK" (C:\ProgramData\obs-studio-hook\graphics-hook64.dll)
+1: [Vulkan Loader] DEBUG | LAYER:  Loading layer library C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\.\nvoglv64.dll
+1: [Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_NV_present" (C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\nvoglv64.dll)
+1: [Vulkan Loader] DEBUG | LAYER:  Loading layer library C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\.\nvoglv64.dll
+1: [Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_NV_optimus" (C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\nvoglv64.dll)
+1: [Vulkan Loader] LAYER:          vkCreateInstance layer callstack setup to:
+1: [Vulkan Loader] LAYER:             <Application>
+1: [Vulkan Loader] LAYER:               ||
+1: [Vulkan Loader] LAYER:             <Loader>
+1: [Vulkan Loader] LAYER:               ||
+1: [Vulkan Loader] LAYER:             VK_LAYER_NV_optimus
+1: [Vulkan Loader] LAYER:                     Type: Implicit
+1: [Vulkan Loader] LAYER:                     Enabled By: Implicit Layer
+1: [Vulkan Loader] LAYER:                         Disable Env Var:  DISABLE_LAYER_NV_OPTIMUS_1
+1: [Vulkan Loader] LAYER:                     Manifest: C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\nv-vk64.json
+1: [Vulkan Loader] LAYER:                     Library:  C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\nvoglv64.dll
+1: [Vulkan Loader] LAYER:               ||
+1: [Vulkan Loader] LAYER:             VK_LAYER_NV_present
+1: [Vulkan Loader] LAYER:                     Type: Implicit
+1: [Vulkan Loader] LAYER:                     Enabled By: Implicit Layer
+1: [Vulkan Loader] LAYER:                         Disable Env Var:  DISABLE_LAYER_NV_PRESENT_1
+1: [Vulkan Loader] LAYER:                     Manifest: C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\nv-vk64.json
+1: [Vulkan Loader] LAYER:                     Library:  C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\nvoglv64.dll
+1: [Vulkan Loader] LAYER:               ||
+1: [Vulkan Loader] LAYER:             VK_LAYER_OBS_HOOK
+1: [Vulkan Loader] LAYER:                     Type: Implicit
+1: [Vulkan Loader] LAYER:                     Enabled By: Implicit Layer
+1: [Vulkan Loader] LAYER:                         Disable Env Var:  DISABLE_VULKAN_OBS_CAPTURE
+1: [Vulkan Loader] LAYER:                     Manifest: C:\ProgramData\obs-studio-hook\obs-vulkan64.json
+1: [Vulkan Loader] LAYER:                     Library:  C:\ProgramData\obs-studio-hook\graphics-hook64.dll
+1: [Vulkan Loader] LAYER:               ||
+1: [Vulkan Loader] LAYER:             VK_LAYER_KHRONOS_validation
+1: [Vulkan Loader] LAYER:                     Type: Explicit
+1: [Vulkan Loader] LAYER:                     Enabled By: By the Application
+1: [Vulkan Loader] LAYER:                     Manifest: C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_validation.json
+1: [Vulkan Loader] LAYER:                     Library:  C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_validation.dll
+1: [Vulkan Loader] LAYER:               ||
+1: [Vulkan Loader] LAYER:             <Drivers>
+1: [Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_KHRONOS_validation" (C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_validation.dll)
+1: [Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_OBS_HOOK" (C:\ProgramData\obs-studio-hook\graphics-hook64.dll)
+1: [Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_NV_present" (C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\nvoglv64.dll)
+1: [Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_NV_optimus" (C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\nvoglv64.dll)
+1: [Vulkan Loader] DRIVER:         vkCreateDevice layer callstack setup to:
+1: [Vulkan Loader] DRIVER:            <Application>
+1: [Vulkan Loader] DRIVER:              ||
+1: [Vulkan Loader] DRIVER:            <Loader>
+1: [Vulkan Loader] DRIVER:              ||
+1: [Vulkan Loader] LAYER:             VK_LAYER_NV_optimus
+1: [Vulkan Loader] LAYER:                     Type: Implicit
+1: [Vulkan Loader] LAYER:                     Enabled By: Implicit Layer
+1: [Vulkan Loader] LAYER:                         Disable Env Var:  DISABLE_LAYER_NV_OPTIMUS_1
+1: [Vulkan Loader] LAYER:                     Manifest: C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\nv-vk64.json
+1: [Vulkan Loader] LAYER:                     Library:  C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\nvoglv64.dll
+1: [Vulkan Loader] LAYER:               ||
+1: [Vulkan Loader] LAYER:             VK_LAYER_NV_present
+1: [Vulkan Loader] LAYER:                     Type: Implicit
+1: [Vulkan Loader] LAYER:                     Enabled By: Implicit Layer
+1: [Vulkan Loader] LAYER:                         Disable Env Var:  DISABLE_LAYER_NV_PRESENT_1
+1: [Vulkan Loader] LAYER:                     Manifest: C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\nv-vk64.json
+1: [Vulkan Loader] LAYER:                     Library:  C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\nvoglv64.dll
+1: [Vulkan Loader] LAYER:               ||
+1: [Vulkan Loader] LAYER:             VK_LAYER_OBS_HOOK
+1: [Vulkan Loader] LAYER:                     Type: Implicit
+1: [Vulkan Loader] LAYER:                     Enabled By: Implicit Layer
+1: [Vulkan Loader] LAYER:                         Disable Env Var:  DISABLE_VULKAN_OBS_CAPTURE
+1: [Vulkan Loader] LAYER:                     Manifest: C:\ProgramData\obs-studio-hook\obs-vulkan64.json
+1: [Vulkan Loader] LAYER:                     Library:  C:\ProgramData\obs-studio-hook\graphics-hook64.dll
+1: [Vulkan Loader] LAYER:               ||
+1: [Vulkan Loader] LAYER:             VK_LAYER_KHRONOS_validation
+1: [Vulkan Loader] LAYER:                     Type: Explicit
+1: [Vulkan Loader] LAYER:                     Enabled By: By the Application
+1: [Vulkan Loader] LAYER:                     Manifest: C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_validation.json
+1: [Vulkan Loader] LAYER:                     Library:  C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_validation.dll
+1: [Vulkan Loader] LAYER:               ||
+1: [Vulkan Loader] DRIVER:            <Device>
+1: [Vulkan Loader] DRIVER:                Using "NVIDIA GeForce RTX 4060 Laptop GPU" with driver: "C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\nvoglv64.dll"
+1: [Vulkan Loader] DEBUG | LAYER:  Unloading layer library C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\nvoglv64.dll
+1: [Vulkan Loader] DEBUG | LAYER:  Unloading layer library C:\WINDOWS\System32\DriverStore\FileRepository\nvgb.inf_amd64_6d954731b2ba25ac\nvoglv64.dll
+1: [Vulkan Loader] DEBUG | LAYER:  Unloading layer library C:\ProgramData\obs-studio-hook\graphics-hook64.dll
+1: [Vulkan Loader] DEBUG | LAYER:  Unloading layer library C:\VulkanSDK\1.4.363.0\Bin\VkLayer_khronos_validation.dll
+1: GPU brush radius and imported image regression tests passed
+1/1 Test #1: gpu_brush_radius .................   Passed    1.37 sec
+
+The following tests passed:
+	gpu_brush_radius
+
+100% tests passed out of 1
+
+Total Test time (real) =   1.44 sec
