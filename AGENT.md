@@ -14,6 +14,13 @@ Read these instructions and inspect the existing project before changing
 code. Treat the repository's actual implementation and build setup as the
 source of truth; do not assume it is empty or replace work without review.
 
+## Current Status Tracking
+
+Maintain `current.md` as the living implementation and verification status
+for this repository. Update it after each substantive project change or
+verification run so future work can resume from the actual state, including
+implemented features, checks performed, known limitations, and next steps.
+
 ## 2. Goal and Scope
 
 Build a small, reproducible application where a user paints on a 2D

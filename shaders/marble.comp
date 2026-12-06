@@ -1,0 +1,121 @@
+#version 450
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(rgba8, set = 0, binding = 0) uniform writeonly image2D destinationImage;
+
+layout(std430, set = 0, binding = 1) readonly buffer StrokeBuffer {
+    vec4 segments[];
+} strokeBuffer;
+
+layout(push_constant) uniform Parameters {
+    vec2 resolution;
+    float epsilon;
+    float alpha;
+    uint segmentCount;
+    uint integratorMode;
+} parameters;
+
+float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+float noise(vec2 p) {
+    vec2 cell = floor(p);
+    vec2 local = fract(p);
+    local = local * local * (3.0 - 2.0 * local);
+    float a = hash21(cell);
+    float b = hash21(cell + vec2(1.0, 0.0));
+    float c = hash21(cell + vec2(0.0, 1.0));
+    float d = hash21(cell + vec2(1.0, 1.0));
+    return mix(mix(a, b, local.x), mix(c, d, local.x), local.y);
+}
+
+vec4 marble(vec2 uv) {
+    vec2 p = (uv - 0.5) * vec2(12.0, 8.0);
+    float warp = noise(p * 1.7) * 1.2 + noise(p * 3.4) * 0.35;
+    float vein = abs(sin((p.x + warp + sin(p.y * 1.7) * 0.65) * 2.3));
+    float band = smoothstep(0.72, 0.94, vein);
+    vec3 base = mix(vec3(0.035, 0.10, 0.17), vec3(0.22, 0.43, 0.48),
+                    smoothstep(0.15, 0.9, noise(p * 0.8)));
+    vec3 color = mix(base, vec3(0.78, 0.79, 0.69), band * 0.82);
+    return vec4(color, 1.0);
+}
+
+vec2 bodyKernelProduct(vec2 r, vec2 dx) {
+    float rSquared = dot(r, r);
+    float radius = sqrt(rSquared);
+    float regularizedRadius = sqrt(rSquared + parameters.epsilon * parameters.epsilon);
+    float regularizedRadiusCubed = regularizedRadius * regularizedRadius * regularizedRadius;
+    float a = 1.0 - radius * (rSquared + 2.0 * parameters.epsilon * parameters.epsilon) /
+                        regularizedRadiusCubed;
+    float b = parameters.epsilon * parameters.epsilon /
+              (max(radius, parameters.epsilon * 1e-6) * regularizedRadiusCubed);
+    return (a - 1.0) * dx + b * r * dot(r, dx);
+}
+
+vec2 rdSegment(vec2 p0, vec2 a, vec2 b) {
+    vec2 x = b;
+    vec2 r = p0 - x;
+    vec2 reverseDirection = a - b;
+    float remainingLength = length(reverseDirection);
+    if (remainingLength <= 1e-8) {
+        return vec2(0.0);
+    }
+    reverseDirection /= remainingLength;
+
+    for (int step = 0; step < 1024 && remainingLength > 1e-7; ++step) {
+        float deltaLength = min(remainingLength,
+                                parameters.alpha * max(parameters.epsilon, length(r)));
+        vec2 deltaX = deltaLength * reverseDirection;
+        vec2 deltaR;
+        if (parameters.integratorMode == 0) {
+            vec2 midpointR = r + 0.5 * bodyKernelProduct(r, deltaX);
+            deltaR = bodyKernelProduct(midpointR, deltaX);
+        } else {
+            deltaR = bodyKernelProduct(r, deltaX);
+        }
+        r += deltaR;
+        x += deltaX;
+        remainingLength = max(0.0, remainingLength - deltaLength);
+    }
+    return x + r - p0;
+}
+
+float distanceToSegment(vec2 p, vec2 a, vec2 b) {
+    vec2 ab = b - a;
+    float lengthSquared = dot(ab, ab);
+    float t = lengthSquared > 0.0 ? clamp(dot(p - a, ab) / lengthSquared, 0.0, 1.0) : 0.0;
+    return length(p - (a + t * ab));
+}
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dimensions = ivec2(parameters.resolution);
+    if (any(greaterThanEqual(pixel, dimensions))) {
+        return;
+    }
+
+    float domainScale = 2.0 / min(parameters.resolution.x, parameters.resolution.y);
+    vec2 p = (vec2(pixel) + 0.5 - 0.5 * parameters.resolution) * domainScale;
+    float maximumInfluenceDistance = 10.0 * parameters.epsilon;
+
+    for (int i = int(parameters.segmentCount) - 1; i >= 0; --i) {
+        vec4 segment = strokeBuffer.segments[i];
+        vec2 a = segment.xy;
+        vec2 b = segment.zw;
+        float distance = distanceToSegment(p, a, b);
+        if (distance < maximumInfluenceDistance) {
+            vec2 displacement = rdSegment(p, a, b);
+            float mask = 1.0 - smoothstep(0.9 * maximumInfluenceDistance,
+                                          maximumInfluenceDistance, distance);
+            p += mask * displacement;
+        }
+    }
+
+    vec2 sourceUv = clamp(0.5 + p / (domainScale * parameters.resolution),
+                          vec2(0.0), vec2(1.0));
+    imageStore(destinationImage, pixel, marble(sourceUv));
+}

@@ -1,0 +1,103 @@
+#pragma once
+
+#include <vulkan/vulkan.h>
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+class VulkanContext;
+
+struct BrushInput {
+    float fromX = 0.0F;
+    float fromY = 0.0F;
+    float toX = 0.0F;
+    float toY = 0.0F;
+    bool strokeActive = false;
+    bool reset = false;
+};
+
+class BrushRenderer {
+public:
+    BrushRenderer(const VulkanContext& context, VkExtent2D extent, VkFormat swapchainFormat);
+    ~BrushRenderer();
+
+    BrushRenderer(const BrushRenderer&) = delete;
+    BrushRenderer& operator=(const BrushRenderer&) = delete;
+
+    void resize(VkExtent2D extent, VkFormat swapchainFormat);
+    void setEulerBaseline(bool enabled) { eulerBaseline_ = enabled; }
+    VkExtent2D extent() const { return extent_; }
+    void seedDemoStroke(uint32_t segmentCount);
+    uint32_t segmentCount() const { return static_cast<uint32_t>(strokeSegments_.size()); }
+    void compute(VkCommandBuffer commandBuffer, const BrushInput& input, uint32_t frameSlot,
+                 VkQueryPool timestampPool, uint32_t queryBase);
+    void draw(VkCommandBuffer commandBuffer, VkExtent2D extent) const;
+
+private:
+    static constexpr uint32_t kFramesInFlight = 2;
+    static constexpr VkDeviceSize kInitialStrokeBufferCapacity = 128;
+
+    struct ImageResource {
+        VkImage image = VK_NULL_HANDLE;
+        VkDeviceMemory memory = VK_NULL_HANDLE;
+        VkImageView view = VK_NULL_HANDLE;
+    };
+
+    struct alignas(8) PushConstants {
+        float resolution[2];
+        float epsilon;
+        float alpha;
+        uint32_t segmentCount;
+        uint32_t integratorMode;
+    };
+
+    struct alignas(16) StrokeSegment {
+        float coordinates[4];
+    };
+
+    struct StrokeBuffer {
+        VkBuffer buffer = VK_NULL_HANDLE;
+        VkDeviceMemory memory = VK_NULL_HANDLE;
+        void* mapped = nullptr;
+    };
+    static_assert(sizeof(PushConstants) == 24);
+    static_assert(sizeof(StrokeSegment) == 16);
+
+    void createImageResources(VkExtent2D extent);
+    void destroyImageResources() noexcept;
+    void createStrokeBuffers(VkDeviceSize segmentCapacity);
+    void destroyStrokeBuffers() noexcept;
+    void ensureStrokeBufferCapacity(VkDeviceSize requiredSegments);
+    void uploadStrokeSegments(uint32_t frameSlot);
+    void createDescriptors();
+    void updateDescriptors();
+    void createPipelines(VkFormat swapchainFormat);
+    void destroyPipelines() noexcept;
+    uint32_t findMemoryType(uint32_t typeBits, VkMemoryPropertyFlags properties) const;
+    void destroy() noexcept;
+
+    const VulkanContext& context_;
+    VkExtent2D extent_{};
+    std::array<ImageResource, 2> images_{};
+    VkSampler sampler_ = VK_NULL_HANDLE;
+    VkDescriptorSetLayout computeSetLayout_ = VK_NULL_HANDLE;
+    VkDescriptorSetLayout graphicsSetLayout_ = VK_NULL_HANDLE;
+    VkPipelineLayout computePipelineLayout_ = VK_NULL_HANDLE;
+    VkPipelineLayout graphicsPipelineLayout_ = VK_NULL_HANDLE;
+    VkDescriptorPool descriptorPool_ = VK_NULL_HANDLE;
+    std::array<VkDescriptorSet, kFramesInFlight * 2> computeSets_{};
+    std::array<VkDescriptorSet, 2> graphicsSets_{};
+    VkPipeline computePipeline_ = VK_NULL_HANDLE;
+    VkPipeline graphicsPipeline_ = VK_NULL_HANDLE;
+    VkFormat swapchainFormat_ = VK_FORMAT_UNDEFINED;
+    std::array<StrokeBuffer, kFramesInFlight> strokeBuffers_{};
+    std::vector<StrokeSegment> strokeSegments_;
+    VkDeviceSize strokeBufferCapacity_ = 0;
+    VkDeviceSize maxStrokeSegments_ = 0;
+    bool imageLayoutsInitialized_ = false;
+    bool eulerBaseline_ = false;
+    bool imageHasBeenUsed_[2] = {false, false};
+    uint32_t currentImage_ = 0;
+    uint32_t nextImage_ = 0;
+};

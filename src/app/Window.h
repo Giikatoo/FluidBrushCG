@@ -4,6 +4,7 @@
 #include <GLFW/glfw3.h>
 
 #include <vector>
+#include <utility>
 
 // Owns the GLFW library lifetime and a single window without an OpenGL context.
 class Window {
@@ -19,6 +20,9 @@ public:
     void pollEvents() const;
     void waitEvents() const;
     bool isKeyPressed(int key) const;
+    bool isMouseButtonPressed(int button) const;
+    std::pair<double, double> cursorPosition() const;
+    VkExtent2D windowExtent() const;
 
     // Size in pixels; (0, 0) while minimized.
     VkExtent2D framebufferExtent() const;

@@ -2,7 +2,11 @@
 
 #include "vulkan/VulkanCheck.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <iomanip>
+#include <limits>
 
 namespace {
 
@@ -11,6 +15,30 @@ constexpr int kInitialHeight = 720;
 
 // Linear values; the sRGB swapchain format encodes them on write.
 constexpr VkClearColorValue kClearColor = {{0.02F, 0.03F, 0.05F, 1.0F}};
+
+VkExtent2D initialCanvasExtent(const ApplicationOptions& options, VkExtent2D windowExtent) {
+    if (options.canvasWidth != 0 && options.canvasHeight != 0) {
+        return {options.canvasWidth, options.canvasHeight};
+    }
+    return windowExtent;
+}
+
+double timestampDeltaMilliseconds(uint64_t start, uint64_t end, uint32_t validBits,
+                                  double periodNanoseconds) {
+    const uint64_t mask = validBits >= 64 ? std::numeric_limits<uint64_t>::max()
+                                          : ((uint64_t{1} << validBits) - 1);
+    const uint64_t ticks = (end - start) & mask;
+    return static_cast<double>(ticks) * periodNanoseconds / 1'000'000.0;
+}
+
+double percentile(std::vector<double> values, double fraction) {
+    if (values.empty()) {
+        return 0.0;
+    }
+    std::sort(values.begin(), values.end());
+    const size_t index = static_cast<size_t>(fraction * (values.size() - 1));
+    return values[index];
+}
 
 VkImageMemoryBarrier2 colorImageBarrier(VkImage image, VkImageLayout oldLayout,
                                         VkImageLayout newLayout,
@@ -47,24 +75,33 @@ Application::Application(const ApplicationOptions& options)
     : options_(options),
       window_(kInitialWidth, kInitialHeight, "FluidBrushCG"),
       context_(window_, options.validation),
-      swapchain_(context_, window_) {
+      swapchain_(context_, window_),
+      renderer_(context_, initialCanvasExtent(options, swapchain_.extent()),
+                swapchain_.format()) {
     try {
         createFrameResources();
         createRenderFinishedSemaphores();
+        renderer_.seedDemoStroke(options_.demoSegmentCount);
+        renderer_.setEulerBaseline(options_.eulerBaseline);
+        createProfileResources();
     } catch (...) {
+        destroyProfileResources();
         destroyRenderFinishedSemaphores();
         destroyFrameResources();
         throw;
     }
 
-    std::printf("GPU: %s\nValidation: %s\nSwapchain: %ux%u, %u images\n",
+    const VkExtent2D canvas = renderer_.extent();
+    std::printf("GPU: %s\nValidation: %s\nSwapchain: %ux%u, Canvas: %ux%u, %u images\n",
                 context_.deviceName().c_str(), context_.validationEnabled() ? "on" : "off",
-                swapchain_.extent().width, swapchain_.extent().height,
+                swapchain_.extent().width, swapchain_.extent().height, canvas.width, canvas.height,
                 swapchain_.imageCount());
+    std::puts("Controls: hold left mouse button to draw a stroke; press R to reset; Esc to quit.");
 }
 
 Application::~Application() {
     vkDeviceWaitIdle(context_.device());
+    destroyProfileResources();
     destroyRenderFinishedSemaphores();
     destroyFrameResources();
 }
@@ -76,6 +113,7 @@ void Application::run() {
         if (window_.isKeyPressed(GLFW_KEY_ESCAPE)) {
             window_.requestClose();
         }
+        updateBrushInput();
         if (drawFrame()) {
             ++presented;
             if (options_.maxFrames != 0 && presented >= options_.maxFrames) {
@@ -84,6 +122,10 @@ void Application::run() {
         }
     }
     vkDeviceWaitIdle(context_.device());
+    for (FrameResources& frame : frames_) {
+        collectProfileFrame(frame);
+    }
+    finalizeProfile();
 }
 
 void Application::createFrameResources() {
@@ -145,6 +187,116 @@ void Application::destroyFrameResources() noexcept {
     }
 }
 
+void Application::createProfileResources() {
+    if (options_.profileCsv.empty()) {
+        return;
+    }
+
+    VkPhysicalDeviceProperties properties{};
+    vkGetPhysicalDeviceProperties(context_.physicalDevice(), &properties);
+    if (properties.limits.timestampComputeAndGraphics != VK_TRUE) {
+        throw std::runtime_error("Selected GPU does not support compute/graphics timestamps");
+    }
+    timestampPeriodNanoseconds_ = properties.limits.timestampPeriod;
+
+    uint32_t familyCount = 0;
+    vkGetPhysicalDeviceQueueFamilyProperties(context_.physicalDevice(), &familyCount, nullptr);
+    std::vector<VkQueueFamilyProperties> families(familyCount);
+    vkGetPhysicalDeviceQueueFamilyProperties(context_.physicalDevice(), &familyCount,
+                                             families.data());
+    if (context_.queueFamily() >= families.size()) {
+        throw std::runtime_error("Selected Vulkan queue family is unavailable for timing");
+    }
+    timestampValidBits_ = families[context_.queueFamily()].timestampValidBits;
+    if (timestampValidBits_ == 0) {
+        throw std::runtime_error("Selected Vulkan queue does not support timestamp queries");
+    }
+
+    VkQueryPoolCreateInfo queryInfo{};
+    queryInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+    queryInfo.queryType = VK_QUERY_TYPE_TIMESTAMP;
+    queryInfo.queryCount = kFramesInFlight * 4;
+    vkCheck(vkCreateQueryPool(context_.device(), &queryInfo, nullptr, &timestampQueryPool_),
+            "vkCreateQueryPool(timestamps)");
+
+    profileStream_.open(options_.profileCsv, std::ios::out | std::ios::trunc);
+    if (!profileStream_) {
+        throw std::runtime_error("Cannot open profile CSV: " + options_.profileCsv);
+    }
+    profileStream_ << "# gpu=" << properties.deviceName << '\n'
+                   << "# vendor_id=" << properties.vendorID << '\n'
+                   << "# device_id=" << properties.deviceID << '\n'
+                   << "# driver_version=" << properties.driverVersion << '\n'
+                   << "# timestamp_period_ns=" << timestampPeriodNanoseconds_ << '\n'
+                   << "# warmup_frames=" << options_.warmupFrames << '\n'
+                   << "# integrator="
+                   << (options_.eulerBaseline ? "adaptive_euler_baseline" : "adaptive_midpoint")
+                   << '\n'
+                   << "frame,canvas_width,canvas_height,stroke_segments,compute_ms,"
+                      "graphics_fragment_ms\n";
+}
+
+void Application::collectProfileFrame(FrameResources& frame) {
+    if (timestampQueryPool_ == VK_NULL_HANDLE || !frame.timingPending) {
+        return;
+    }
+    std::array<uint64_t, 4> timestamps{};
+    vkCheck(vkGetQueryPoolResults(context_.device(), timestampQueryPool_, frame.queryBase, 4,
+                                  sizeof(timestamps), timestamps.data(), sizeof(uint64_t),
+                                  VK_QUERY_RESULT_64_BIT),
+            "vkGetQueryPoolResults(timestamps)");
+    const double computeMilliseconds =
+        timestampDeltaMilliseconds(timestamps[0], timestamps[1], timestampValidBits_,
+                                   timestampPeriodNanoseconds_);
+    const double graphicsMilliseconds =
+        timestampDeltaMilliseconds(timestamps[2], timestamps[3], timestampValidBits_,
+                                   timestampPeriodNanoseconds_);
+
+    if (frame.frameSerial >= options_.warmupFrames) {
+        profileStream_ << frame.frameSerial << ',' << frame.canvasExtent.width << ','
+                       << frame.canvasExtent.height << ',' << frame.segmentCount << ','
+                       << std::fixed << std::setprecision(6) << computeMilliseconds << ','
+                       << graphicsMilliseconds << '\n';
+        computeProfileSamples_.push_back(computeMilliseconds);
+        graphicsProfileSamples_.push_back(graphicsMilliseconds);
+    }
+    frame.timingPending = false;
+}
+
+void Application::finalizeProfile() {
+    if (timestampQueryPool_ == VK_NULL_HANDLE || profileFinalized_) {
+        return;
+    }
+    profileStream_ << "# measured_frames=" << computeProfileSamples_.size() << '\n';
+    if (!computeProfileSamples_.empty()) {
+        profileStream_ << "# compute_median_ms="
+                       << percentile(computeProfileSamples_, 0.5) << '\n'
+                       << "# compute_iqr_ms="
+                       << percentile(computeProfileSamples_, 0.75) -
+                              percentile(computeProfileSamples_, 0.25)
+                       << '\n'
+                       << "# graphics_fragment_median_ms="
+                       << percentile(graphicsProfileSamples_, 0.5) << '\n'
+                       << "# graphics_fragment_iqr_ms="
+                       << percentile(graphicsProfileSamples_, 0.75) -
+                              percentile(graphicsProfileSamples_, 0.25)
+                       << '\n';
+    }
+    profileStream_.flush();
+    if (!profileStream_) {
+        throw std::runtime_error("Failed while writing profile CSV: " + options_.profileCsv);
+    }
+    profileFinalized_ = true;
+}
+
+void Application::destroyProfileResources() noexcept {
+    profileStream_.close();
+    if (timestampQueryPool_ != VK_NULL_HANDLE) {
+        vkDestroyQueryPool(context_.device(), timestampQueryPool_, nullptr);
+        timestampQueryPool_ = VK_NULL_HANDLE;
+    }
+}
+
 bool Application::drawFrame() {
     const VkExtent2D framebuffer = window_.framebufferExtent();
     if (framebuffer.width == 0 || framebuffer.height == 0) {
@@ -158,6 +310,7 @@ bool Application::drawFrame() {
     const VkDevice device = context_.device();
     FrameResources& frame = frames_[frameIndex_];
     vkCheck(vkWaitForFences(device, 1, &frame.inFlight, VK_TRUE, UINT64_MAX), "vkWaitForFences");
+    collectProfileFrame(frame);
 
     uint32_t imageIndex = 0;
     const VkResult acquire = vkAcquireNextImageKHR(device, swapchain_.handle(), UINT64_MAX,
@@ -175,6 +328,10 @@ bool Application::drawFrame() {
     vkCheck(vkResetFences(device, 1, &frame.inFlight), "vkResetFences");
     vkCheck(vkResetCommandPool(device, frame.commandPool, 0), "vkResetCommandPool");
     recordCommands(frame.commandBuffer, imageIndex);
+    frame.frameSerial = submittedFrameCount_;
+    frame.queryBase = frameIndex_ * 4;
+    frame.segmentCount = renderer_.segmentCount();
+    frame.canvasExtent = renderer_.extent();
 
     VkSemaphoreSubmitInfo waitInfo{};
     waitInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
@@ -199,6 +356,10 @@ bool Application::drawFrame() {
     submitInfo.signalSemaphoreInfoCount = 1;
     submitInfo.pSignalSemaphoreInfos = &signalInfo;
     vkCheck(vkQueueSubmit2(context_.queue(), 1, &submitInfo, frame.inFlight), "vkQueueSubmit2");
+    if (timestampQueryPool_ != VK_NULL_HANDLE) {
+        frame.timingPending = true;
+        ++submittedFrameCount_;
+    }
 
     const VkSwapchainKHR swapchain = swapchain_.handle();
     VkPresentInfoKHR presentInfo{};
@@ -220,12 +381,53 @@ bool Application::drawFrame() {
     return true;
 }
 
-void Application::recordCommands(VkCommandBuffer commandBuffer, uint32_t imageIndex) const {
+void Application::updateBrushInput() {
+    const VkExtent2D framebuffer = window_.framebufferExtent();
+    const VkExtent2D windowSize = window_.windowExtent();
+    if (framebuffer.width == 0 || framebuffer.height == 0 ||
+        windowSize.width == 0 || windowSize.height == 0) {
+        return;
+    }
+
+    const auto [cursorX, cursorY] = window_.cursorPosition();
+    const float normalizedX =
+        std::clamp(static_cast<float>(cursorX / windowSize.width), 0.0F, 1.0F);
+    const float normalizedY =
+        std::clamp(static_cast<float>(cursorY / windowSize.height), 0.0F, 1.0F);
+    const VkExtent2D canvas = renderer_.extent();
+    const float x = normalizedX * static_cast<float>(canvas.width);
+    const float y = normalizedY * static_cast<float>(canvas.height);
+    const bool mouseDown = window_.isMouseButtonPressed(GLFW_MOUSE_BUTTON_LEFT);
+    brushInput_.fromX =
+        mouseDown && wasMouseDown_ ? previousCursorX_ * static_cast<float>(canvas.width) : x;
+    brushInput_.fromY =
+        mouseDown && wasMouseDown_ ? previousCursorY_ * static_cast<float>(canvas.height) : y;
+    brushInput_.toX = x;
+    brushInput_.toY = y;
+    const float deltaX = brushInput_.toX - brushInput_.fromX;
+    const float deltaY = brushInput_.toY - brushInput_.fromY;
+    brushInput_.strokeActive =
+        mouseDown && wasMouseDown_ && (deltaX * deltaX + deltaY * deltaY > 0.25F);
+
+    const bool resetKeyDown = window_.isKeyPressed(GLFW_KEY_R);
+    brushInput_.reset = resetKeyDown && !wasResetKeyDown_;
+    wasResetKeyDown_ = resetKeyDown;
+    wasMouseDown_ = mouseDown;
+    previousCursorX_ = normalizedX;
+    previousCursorY_ = normalizedY;
+}
+
+void Application::recordCommands(VkCommandBuffer commandBuffer, uint32_t imageIndex) {
     VkCommandBufferBeginInfo beginInfo{};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vkCheck(vkBeginCommandBuffer(commandBuffer, &beginInfo), "vkBeginCommandBuffer");
 
+    const uint32_t queryBase = frameIndex_ * 4;
+    if (timestampQueryPool_ != VK_NULL_HANDLE) {
+        vkCmdResetQueryPool(commandBuffer, timestampQueryPool_, queryBase, 4);
+    }
+    renderer_.compute(commandBuffer, brushInput_, frameIndex_, timestampQueryPool_, queryBase);
     const VkImage image = swapchain_.image(imageIndex);
 
     // Source stage matches the acquire semaphore's wait stage, so the transition
@@ -252,7 +454,15 @@ void Application::recordCommands(VkCommandBuffer commandBuffer, uint32_t imageIn
     renderingInfo.colorAttachmentCount = 1;
     renderingInfo.pColorAttachments = &colorAttachment;
     vkCmdBeginRendering(commandBuffer, &renderingInfo);
-    // Future passes (marble field, brush mixing, present) are recorded here.
+    if (timestampQueryPool_ != VK_NULL_HANDLE) {
+        vkCmdWriteTimestamp2(commandBuffer, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                             timestampQueryPool_, queryBase + 2);
+    }
+    renderer_.draw(commandBuffer, swapchain_.extent());
+    if (timestampQueryPool_ != VK_NULL_HANDLE) {
+        vkCmdWriteTimestamp2(commandBuffer, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                             timestampQueryPool_, queryBase + 3);
+    }
     vkCmdEndRendering(commandBuffer);
 
     cmdImageBarrier(commandBuffer,
@@ -277,6 +487,7 @@ bool Application::recreateSwapchain() {
 
     vkDeviceWaitIdle(context_.device());
     swapchain_.recreate();
+    renderer_.resize(initialCanvasExtent(options_, swapchain_.extent()), swapchain_.format());
     // Recreated rather than reused: a failed present can leave a semaphore signaled.
     destroyRenderFinishedSemaphores();
     createRenderFinishedSemaphores();

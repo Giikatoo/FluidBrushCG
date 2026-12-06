@@ -50,6 +50,24 @@ void Window::waitEvents() const { glfwWaitEvents(); }
 
 bool Window::isKeyPressed(int key) const { return glfwGetKey(window_, key) == GLFW_PRESS; }
 
+bool Window::isMouseButtonPressed(int button) const {
+    return glfwGetMouseButton(window_, button) == GLFW_PRESS;
+}
+
+std::pair<double, double> Window::cursorPosition() const {
+    double x = 0.0;
+    double y = 0.0;
+    glfwGetCursorPos(window_, &x, &y);
+    return {x, y};
+}
+
+VkExtent2D Window::windowExtent() const {
+    int width = 0;
+    int height = 0;
+    glfwGetWindowSize(window_, &width, &height);
+    return {static_cast<uint32_t>(width), static_cast<uint32_t>(height)};
+}
+
 VkExtent2D Window::framebufferExtent() const {
     int width = 0;
     int height = 0;
