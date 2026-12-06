@@ -36,8 +36,11 @@ double percentile(std::vector<double> values, double fraction) {
         return 0.0;
     }
     std::sort(values.begin(), values.end());
-    const size_t index = static_cast<size_t>(fraction * (values.size() - 1));
-    return values[index];
+    const double position = fraction * static_cast<double>(values.size() - 1);
+    const size_t lower = static_cast<size_t>(std::floor(position));
+    const size_t upper = std::min(lower + 1, values.size() - 1);
+    const double blend = position - static_cast<double>(lower);
+    return values[lower] * (1.0 - blend) + values[upper] * blend;
 }
 
 VkImageMemoryBarrier2 colorImageBarrier(VkImage image, VkImageLayout oldLayout,
@@ -83,6 +86,9 @@ Application::Application(const ApplicationOptions& options)
         createRenderFinishedSemaphores();
         renderer_.seedDemoStroke(options_.demoSegmentCount);
         renderer_.setEulerBaseline(options_.eulerBaseline);
+        if (!options_.capturePpm.empty()) {
+            renderer_.enableCapture();
+        }
         createProfileResources();
     } catch (...) {
         destroyProfileResources();
@@ -126,6 +132,9 @@ void Application::run() {
         collectProfileFrame(frame);
     }
     finalizeProfile();
+    if (!options_.capturePpm.empty()) {
+        renderer_.writeCapturePpm(options_.capturePpm);
+    }
 }
 
 void Application::createFrameResources() {
@@ -229,6 +238,9 @@ void Application::createProfileResources() {
                    << "# driver_version=" << properties.driverVersion << '\n'
                    << "# timestamp_period_ns=" << timestampPeriodNanoseconds_ << '\n'
                    << "# warmup_frames=" << options_.warmupFrames << '\n'
+                   << "# epsilon=" << BrushRenderer::kBrushEpsilon << '\n'
+                   << "# adaptive_alpha=" << BrushRenderer::kAdaptiveStepScale << '\n'
+                   << "# localization_gamma=" << BrushRenderer::kLocalizationGamma << '\n'
                    << "# integrator="
                    << (options_.eulerBaseline ? "adaptive_euler_baseline" : "adaptive_midpoint")
                    << '\n'
@@ -428,6 +440,9 @@ void Application::recordCommands(VkCommandBuffer commandBuffer, uint32_t imageIn
         vkCmdResetQueryPool(commandBuffer, timestampQueryPool_, queryBase, 4);
     }
     renderer_.compute(commandBuffer, brushInput_, frameIndex_, timestampQueryPool_, queryBase);
+    if (!options_.capturePpm.empty()) {
+        renderer_.recordCapture(commandBuffer);
+    }
     const VkImage image = swapchain_.image(imageIndex);
 
     // Source stage matches the acquire semaphore's wait stage, so the transition

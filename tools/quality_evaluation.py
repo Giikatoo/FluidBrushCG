@@ -4,6 +4,7 @@
 import argparse
 import json
 import math
+from pathlib import Path
 
 
 EPSILON = 0.07
@@ -11,39 +12,14 @@ ALPHA = 0.1
 MAX_STEPS = 1024
 
 
-def fract(value):
-    return value - math.floor(value)
-
-
-def hash21(x, y):
-    x = fract(x * 123.34)
-    y = fract(y * 456.21)
-    dot = x * (x + 45.32) + y * (y + 45.32)
-    x += dot
-    y += dot
-    return fract(x * y)
-
-
-def noise(x, y):
-    cell_x, cell_y = math.floor(x), math.floor(y)
-    local_x, local_y = fract(x), fract(y)
-    local_x = local_x * local_x * (3.0 - 2.0 * local_x)
-    local_y = local_y * local_y * (3.0 - 2.0 * local_y)
-    a = hash21(cell_x, cell_y)
-    b = hash21(cell_x + 1.0, cell_y)
-    c = hash21(cell_x, cell_y + 1.0)
-    d = hash21(cell_x + 1.0, cell_y + 1.0)
-    return (a * (1.0 - local_x) + b * local_x) * (1.0 - local_y) + (
-        c * (1.0 - local_x) + d * local_x
-    ) * local_y
-
-
 def marble(u, v):
     x, y = (u - 0.5) * 12.0, (v - 0.5) * 8.0
-    warp = noise(x * 1.7, y * 1.7) * 1.2 + noise(x * 3.4, y * 3.4) * 0.35
+    warp = math.sin(x * 1.7 + math.sin(y * 1.3)) * 0.9
+    warp += math.sin(y * 3.4 + x * 0.4) * 0.35
     vein = abs(math.sin((x + warp + math.sin(y * 1.7) * 0.65) * 2.3))
     band = smoothstep(0.72, 0.94, vein)
-    base_mix = smoothstep(0.15, 0.9, noise(x * 0.8, y * 0.8))
+    base_field = 0.5 + 0.5 * math.sin(x * 0.8 + math.cos(y * 0.8) * 1.5)
+    base_mix = smoothstep(0.15, 0.9, base_field)
     base = tuple(a * (1.0 - base_mix) + b * base_mix
                  for a, b in zip((0.035, 0.10, 0.17), (0.22, 0.43, 0.48)))
     return tuple(
@@ -144,6 +120,8 @@ def render(width, height, segments, alpha, integrator):
 
 
 def image_metrics(candidate, reference):
+    if len(candidate) != len(reference) or not reference:
+        raise ValueError("Images must have identical nonzero RGB data lengths")
     mse = sum((a - b) ** 2 for a, b in zip(candidate, reference)) / len(reference)
     psnr = math.inf if mse == 0.0 else 10.0 * math.log10(1.0 / mse)
     mean_a = sum(candidate) / len(candidate)
@@ -158,18 +136,34 @@ def image_metrics(candidate, reference):
     return {"mse": mse, "psnr_db": psnr, "global_ssim": ssim}
 
 
+def read_ppm(path):
+    with Path(path).open("rb") as image:
+        if image.readline().strip() != b"P6":
+            raise ValueError("GPU capture must be a binary P6 PPM")
+        dimensions = image.readline().split()
+        if len(dimensions) != 2 or image.readline().strip() != b"255":
+            raise ValueError("Unsupported PPM header")
+        width, height = (int(value) for value in dimensions)
+        pixels = image.read()
+    if width <= 0 or height <= 0 or len(pixels) != width * height * 3:
+        raise ValueError("PPM dimensions do not match its RGB payload")
+    return width, height, [value / 255.0 for value in pixels]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--width", type=int, default=64)
     parser.add_argument("--height", type=int, default=36)
     parser.add_argument("--segments", type=int, default=8)
     parser.add_argument("--reference-alpha", type=float, default=0.025)
+    parser.add_argument("--gpu-capture", help="compare a captured P6 PPM canvas")
     args = parser.parse_args()
     if min(args.width, args.height, args.segments) <= 0 or args.reference_alpha <= 0.0:
         parser.error("dimensions, segment count, and reference alpha must be positive")
 
     stroke = make_stroke(args.segments)
     reference = render(args.width, args.height, stroke, args.reference_alpha, "midpoint")
+    midpoint = render(args.width, args.height, stroke, ALPHA, "midpoint")
     results = {
         "settings": {
             "width": args.width,
@@ -179,15 +173,22 @@ def main():
             "alpha": ALPHA,
             "reference_alpha": args.reference_alpha,
             "reference": "CPU float64 adaptive midpoint, same kernel and mask",
-            "metric_scope": "CPU-rendered proxy; not captured GPU output",
+            "metric_scope": (
+                "CPU methods use float64; optional GPU metrics use the captured "
+                "RGBA8 canvas converted to RGB"
+            ),
         },
-        "adaptive_midpoint": image_metrics(
-            render(args.width, args.height, stroke, ALPHA, "midpoint"), reference
-        ),
+        "adaptive_midpoint": image_metrics(midpoint, reference),
         "adaptive_euler_baseline": image_metrics(
             render(args.width, args.height, stroke, ALPHA, "euler"), reference
         ),
     }
+    if args.gpu_capture:
+        capture_width, capture_height, capture = read_ppm(args.gpu_capture)
+        if (capture_width, capture_height) != (args.width, args.height):
+            parser.error("GPU capture dimensions must match --width and --height")
+        results["gpu_capture_vs_reference"] = image_metrics(capture, reference)
+        results["gpu_capture_vs_cpu_midpoint"] = image_metrics(capture, midpoint)
     print(json.dumps(results, indent=2, allow_nan=False))
 
 

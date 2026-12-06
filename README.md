@@ -28,28 +28,32 @@ cmake --build out/build
 ```
 
 Options include `--validation`, `--frames N`, `--resolution WxH`,
-`--demo-segments N`, `--integrator midpoint|euler`, and
-`--profile FILE.csv --warmup N`. The default integrator is adaptive midpoint;
-`euler` is a same-step-controller first-order baseline. Profiling records GPU
-compute and fragment-stage timestamps, along with device, canvas size, and
-segment count. Hold the left mouse button and drag to draw; press `R` to reset
-and `Esc` to quit. Example:
+`--demo-segments N`, `--integrator midpoint|euler`,
+`--profile FILE.csv --warmup N`, and `--capture FILE.ppm`. The default
+integrator is adaptive midpoint; `euler` is a same-step-controller first-order
+baseline. Profiling records GPU compute and fragment-stage timestamps, along
+with device, canvas size, and segment count. Hold the left mouse button and
+drag to draw; press `R` to reset and `Esc` to quit. Example:
 
 ```powershell
 .\out\build\FluidBrushCG.exe --validation --frames 36 --resolution 256x144 `
   --demo-segments 16 --integrator midpoint --profile results.csv --warmup 6
 ```
 
-The CPU quality proxy compares adaptive midpoint and Euler output against a
-smaller-step CPU reference using the same procedural field:
+The quality evaluator compares adaptive midpoint and Euler against a
+smaller-step CPU reference using the same procedural field. Add `--capture` to
+the app command and `--gpu-capture` to compare actual GPU output:
 
 ```powershell
-python tools\quality_evaluation.py --width 64 --height 36 --segments 8
+.\out\build\FluidBrushCG.exe --frames 2 --resolution 64x36 `
+  --demo-segments 8 --capture canvas.ppm
+python tools\quality_evaluation.py --width 64 --height 36 --segments 8 `
+  --gpu-capture canvas.ppm
 ```
 
-It is a numerical proxy, not a readback or quality measurement of the GPU
-framebuffer. See [current.md](current.md) for measured results and limitations,
-and [skeleton.md](skeleton.md) for the equations and GPU pipeline details.
+Without `--gpu-capture`, the quality comparison is CPU-only. See
+[current.md](current.md) for measured results and limitations, and
+[skeleton.md](skeleton.md) for the equations and GPU pipeline details.
 
 ## Quality checks
 

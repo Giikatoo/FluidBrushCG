@@ -44,14 +44,15 @@ void printUsage() {
     std::puts(
         "Usage: FluidBrushCG [--validation] [--frames N] [--resolution WxH] "
         "[--demo-segments N] [--profile FILE.csv] [--warmup N]\n"
-        "         [--integrator midpoint|euler]\n"
+        "         [--integrator midpoint|euler] [--capture FILE.ppm]\n"
         "  --validation  enable the Khronos validation layer (default in Debug builds)\n"
         "  --frames N    exit after N presented frames (smoke testing)\n"
         "  --resolution  evaluate the canvas at WxH (default: match window)\n"
         "  --demo-segments N create a deterministic stroke with N segments\n"
         "  --profile CSV export GPU compute/graphics timestamps after warm-up\n"
         "  --warmup N    frames excluded from profile statistics (default: 30)\n"
-        "  --integrator  midpoint (default) or adaptive Euler baseline");
+        "  --integrator  midpoint (default) or adaptive Euler baseline\n"
+        "  --capture PPM save the final GPU canvas as a binary PPM image");
 }
 
 bool parseArguments(int argc, char** argv, ApplicationOptions& options) {
@@ -85,6 +86,11 @@ bool parseArguments(int argc, char** argv, ApplicationOptions& options) {
             } else if (std::strcmp(integrator, "euler") == 0) {
                 options.eulerBaseline = true;
             } else {
+                return false;
+            }
+        } else if (std::strcmp(argv[i], "--capture") == 0 && i + 1 < argc) {
+            options.capturePpm = argv[++i];
+            if (options.capturePpm.empty()) {
                 return false;
             }
         } else if (std::strcmp(argv[i], "--frames") == 0 && i + 1 < argc) {

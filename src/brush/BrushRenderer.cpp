@@ -18,8 +18,6 @@
 namespace {
 
 constexpr VkFormat kCanvasFormat = VK_FORMAT_R8G8B8A8_UNORM;
-constexpr float kBrushEpsilon = 0.07F;
-constexpr float kAdaptiveStepScale = 0.1F;
 
 std::vector<uint32_t> readSpirv(const char* filename) {
     const std::filesystem::path path =
@@ -124,12 +122,177 @@ void BrushRenderer::resize(VkExtent2D extent, VkFormat swapchainFormat) {
         throw std::runtime_error("Cannot create the canvas at zero resolution");
     }
     const bool formatChanged = swapchainFormat_ != swapchainFormat;
+    if (captureEnabled_) {
+        destroyCaptureBuffer();
+    }
     destroyImageResources();
     createImageResources(extent);
+    if (captureEnabled_) {
+        createCaptureBuffer();
+    }
     updateDescriptors();
     if (formatChanged) {
         destroyPipelines();
         createPipelines(swapchainFormat);
+    }
+}
+
+void BrushRenderer::enableCapture() {
+    if (captureEnabled_) {
+        return;
+    }
+    VkFormatProperties formatProperties{};
+    vkGetPhysicalDeviceFormatProperties(context_.physicalDevice(), kCanvasFormat,
+                                        &formatProperties);
+    if ((formatProperties.optimalTilingFeatures & VK_FORMAT_FEATURE_TRANSFER_SRC_BIT) == 0) {
+        throw std::runtime_error("GPU canvas format does not support transfer-source capture");
+    }
+    captureEnabled_ = true;
+    destroyImageResources();
+    createImageResources(extent_);
+    updateDescriptors();
+    createCaptureBuffer();
+}
+
+void BrushRenderer::createCaptureBuffer() {
+    const VkDeviceSize size =
+        static_cast<VkDeviceSize>(extent_.width) * extent_.height * sizeof(uint32_t);
+    VkBufferCreateInfo bufferInfo{};
+    bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+    bufferInfo.size = size;
+    bufferInfo.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    vkCheck(vkCreateBuffer(context_.device(), &bufferInfo, nullptr, &captureBuffer_.buffer),
+            "vkCreateBuffer(capture)");
+
+    VkMemoryRequirements requirements{};
+    vkGetBufferMemoryRequirements(context_.device(), captureBuffer_.buffer, &requirements);
+    VkMemoryAllocateInfo allocation{};
+    allocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    allocation.allocationSize = requirements.size;
+    allocation.memoryTypeIndex =
+        findMemoryType(requirements.memoryTypeBits,
+                       VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                           VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    vkCheck(vkAllocateMemory(context_.device(), &allocation, nullptr, &captureBuffer_.memory),
+            "vkAllocateMemory(capture)");
+    vkCheck(vkBindBufferMemory(context_.device(), captureBuffer_.buffer, captureBuffer_.memory, 0),
+            "vkBindBufferMemory(capture)");
+    vkCheck(vkMapMemory(context_.device(), captureBuffer_.memory, 0, VK_WHOLE_SIZE, 0,
+                        &captureBuffer_.mapped),
+            "vkMapMemory(capture)");
+}
+
+void BrushRenderer::destroyCaptureBuffer() noexcept {
+    if (captureBuffer_.mapped != nullptr) {
+        vkUnmapMemory(context_.device(), captureBuffer_.memory);
+        captureBuffer_.mapped = nullptr;
+    }
+    if (captureBuffer_.buffer != VK_NULL_HANDLE) {
+        vkDestroyBuffer(context_.device(), captureBuffer_.buffer, nullptr);
+        captureBuffer_.buffer = VK_NULL_HANDLE;
+    }
+    if (captureBuffer_.memory != VK_NULL_HANDLE) {
+        vkFreeMemory(context_.device(), captureBuffer_.memory, nullptr);
+        captureBuffer_.memory = VK_NULL_HANDLE;
+    }
+}
+
+void BrushRenderer::recordCapture(VkCommandBuffer commandBuffer) {
+    if (!captureEnabled_ || captureBuffer_.buffer == VK_NULL_HANDLE) {
+        throw std::runtime_error("GPU canvas capture was not enabled");
+    }
+
+    VkImageMemoryBarrier2 toTransfer{};
+    toTransfer.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+    toTransfer.srcStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+    toTransfer.srcAccessMask = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+    toTransfer.dstStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+    toTransfer.dstAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT;
+    toTransfer.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+    toTransfer.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    toTransfer.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toTransfer.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toTransfer.image = images_[currentImage_].image;
+    toTransfer.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    VkBufferMemoryBarrier2 reuseCaptureBuffer{};
+    reuseCaptureBuffer.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2;
+    reuseCaptureBuffer.srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+    reuseCaptureBuffer.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+    reuseCaptureBuffer.dstStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+    reuseCaptureBuffer.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+    reuseCaptureBuffer.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    reuseCaptureBuffer.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    reuseCaptureBuffer.buffer = captureBuffer_.buffer;
+    reuseCaptureBuffer.offset = 0;
+    reuseCaptureBuffer.size = VK_WHOLE_SIZE;
+    VkDependencyInfo beforeCopy{};
+    beforeCopy.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    beforeCopy.imageMemoryBarrierCount = 1;
+    beforeCopy.pImageMemoryBarriers = &toTransfer;
+    beforeCopy.bufferMemoryBarrierCount = 1;
+    beforeCopy.pBufferMemoryBarriers = &reuseCaptureBuffer;
+    vkCmdPipelineBarrier2(commandBuffer, &beforeCopy);
+
+    VkBufferImageCopy copy{};
+    copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    copy.imageExtent = {extent_.width, extent_.height, 1};
+    vkCmdCopyImageToBuffer(commandBuffer, images_[currentImage_].image,
+                           VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, captureBuffer_.buffer, 1,
+                           &copy);
+
+    VkImageMemoryBarrier2 toSampling{};
+    toSampling.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+    toSampling.srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+    toSampling.srcAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT;
+    toSampling.dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+    toSampling.dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+    toSampling.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    toSampling.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+    toSampling.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toSampling.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toSampling.image = images_[currentImage_].image;
+    toSampling.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+    VkBufferMemoryBarrier2 toHost{};
+    toHost.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2;
+    toHost.srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+    toHost.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+    toHost.dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT;
+    toHost.dstAccessMask = VK_ACCESS_2_HOST_READ_BIT;
+    toHost.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toHost.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toHost.buffer = captureBuffer_.buffer;
+    toHost.offset = 0;
+    toHost.size = VK_WHOLE_SIZE;
+    VkDependencyInfo dependency{};
+    dependency.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    dependency.imageMemoryBarrierCount = 1;
+    dependency.pImageMemoryBarriers = &toSampling;
+    dependency.bufferMemoryBarrierCount = 1;
+    dependency.pBufferMemoryBarriers = &toHost;
+    vkCmdPipelineBarrier2(commandBuffer, &dependency);
+    hasCaptureData_ = true;
+}
+
+void BrushRenderer::writeCapturePpm(const std::string& path) const {
+    if (!hasCaptureData_ || captureBuffer_.mapped == nullptr) {
+        throw std::runtime_error("No GPU canvas frame was captured");
+    }
+    std::ofstream output(path, std::ios::binary | std::ios::trunc);
+    if (!output) {
+        throw std::runtime_error("Cannot open GPU capture file: " + path);
+    }
+    output << "P6\n" << extent_.width << ' ' << extent_.height << "\n255\n";
+    const auto* pixels = static_cast<const uint8_t*>(captureBuffer_.mapped);
+    const size_t pixelCount = static_cast<size_t>(extent_.width) * extent_.height;
+    for (size_t i = 0; i < pixelCount; ++i) {
+        output.put(static_cast<char>(pixels[i * 4]));
+        output.put(static_cast<char>(pixels[i * 4 + 1]));
+        output.put(static_cast<char>(pixels[i * 4 + 2]));
+    }
+    if (!output) {
+        throw std::runtime_error("Failed while writing GPU capture file: " + path);
     }
 }
 
@@ -145,7 +308,8 @@ void BrushRenderer::createImageResources(VkExtent2D extent) {
         imageInfo.arrayLayers = 1;
         imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
         imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
-        imageInfo.usage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+        imageInfo.usage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
+                          (captureEnabled_ ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0);
         imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
         imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         vkCheck(vkCreateImage(context_.device(), &imageInfo, nullptr, &resource.image),
@@ -602,8 +766,8 @@ void BrushRenderer::compute(VkCommandBuffer commandBuffer, const BrushInput& inp
 
     PushConstants constants{{static_cast<float>(extent_.width),
                              static_cast<float>(extent_.height)},
-                            kBrushEpsilon,
-                            kAdaptiveStepScale,
+                            BrushRenderer::kBrushEpsilon,
+                            BrushRenderer::kAdaptiveStepScale,
                             static_cast<uint32_t>(strokeSegments_.size()),
                             eulerBaseline_ ? 1U : 0U};
     vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, computePipeline_);
@@ -664,6 +828,7 @@ uint32_t BrushRenderer::findMemoryType(uint32_t typeBits,
 void BrushRenderer::destroy() noexcept {
     destroyPipelines();
     const VkDevice device = context_.device();
+    destroyCaptureBuffer();
     if (graphicsPipelineLayout_ != VK_NULL_HANDLE) {
         vkDestroyPipelineLayout(device, graphicsPipelineLayout_, nullptr);
         graphicsPipelineLayout_ = VK_NULL_HANDLE;

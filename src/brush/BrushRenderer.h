@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 class VulkanContext;
@@ -19,6 +20,10 @@ struct BrushInput {
 
 class BrushRenderer {
 public:
+    static constexpr float kBrushEpsilon = 0.07F;
+    static constexpr float kAdaptiveStepScale = 0.1F;
+    static constexpr float kLocalizationGamma = 10.0F;
+
     BrushRenderer(const VulkanContext& context, VkExtent2D extent, VkFormat swapchainFormat);
     ~BrushRenderer();
 
@@ -26,6 +31,9 @@ public:
     BrushRenderer& operator=(const BrushRenderer&) = delete;
 
     void resize(VkExtent2D extent, VkFormat swapchainFormat);
+    void enableCapture();
+    void recordCapture(VkCommandBuffer commandBuffer);
+    void writeCapturePpm(const std::string& path) const;
     void setEulerBaseline(bool enabled) { eulerBaseline_ = enabled; }
     VkExtent2D extent() const { return extent_; }
     void seedDemoStroke(uint32_t segmentCount);
@@ -61,6 +69,11 @@ private:
         VkDeviceMemory memory = VK_NULL_HANDLE;
         void* mapped = nullptr;
     };
+    struct CaptureBuffer {
+        VkBuffer buffer = VK_NULL_HANDLE;
+        VkDeviceMemory memory = VK_NULL_HANDLE;
+        void* mapped = nullptr;
+    };
     static_assert(sizeof(PushConstants) == 24);
     static_assert(sizeof(StrokeSegment) == 16);
 
@@ -68,6 +81,8 @@ private:
     void destroyImageResources() noexcept;
     void createStrokeBuffers(VkDeviceSize segmentCapacity);
     void destroyStrokeBuffers() noexcept;
+    void createCaptureBuffer();
+    void destroyCaptureBuffer() noexcept;
     void ensureStrokeBufferCapacity(VkDeviceSize requiredSegments);
     void uploadStrokeSegments(uint32_t frameSlot);
     void createDescriptors();
@@ -92,11 +107,14 @@ private:
     VkPipeline graphicsPipeline_ = VK_NULL_HANDLE;
     VkFormat swapchainFormat_ = VK_FORMAT_UNDEFINED;
     std::array<StrokeBuffer, kFramesInFlight> strokeBuffers_{};
+    CaptureBuffer captureBuffer_{};
     std::vector<StrokeSegment> strokeSegments_;
     VkDeviceSize strokeBufferCapacity_ = 0;
     VkDeviceSize maxStrokeSegments_ = 0;
     bool imageLayoutsInitialized_ = false;
     bool eulerBaseline_ = false;
+    bool captureEnabled_ = false;
+    bool hasCaptureData_ = false;
     bool imageHasBeenUsed_[2] = {false, false};
     uint32_t currentImage_ = 0;
     uint32_t nextImage_ = 0;

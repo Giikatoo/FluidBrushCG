@@ -78,6 +78,8 @@ segment.
   adaptive Euler baseline using the same body-frame kernel and step controller.
 - `--profile FILE.csv --warmup N` uses Vulkan timestamp queries to record
   compute and fragment-stage GPU times, with median and IQR summaries.
+- `--capture FILE.ppm` reads back the final RGBA8 canvas for comparison with
+  the independent CPU numerical reference.
 - Two offscreen images alternate as compute output targets for frame
   synchronization. They are not fed back as the next frame's source texture;
   each pass recomputes from the marble field and full stored RDF list.
@@ -109,13 +111,10 @@ cmake --build out/build
 
 - Progressive Roberts R2 jitter and temporal accumulation (§6.1).
 - Infinite `rdLine`, affine brushes, and paper example patterns.
-- GPU framebuffer readback and direct GPU-vs-CPU image comparison; the current
-  CPU quality proxy is not a measurement of the actual GPU output.
 - The custom Newton/elliptic solver explored in the supplement.
 
 Consequently, do not claim a numeric “90% reproduction.” The finite-stroke
-kernel, adaptive integration, reverse composition, a GPU timing baseline, two
-workload ablations, and a CPU-side numerical quality proxy are implemented.
-The progressive methods, broader brush families, and direct GPU output quality
-check remain outside the current subset. Measured values and exact settings are
-recorded in `current.md`.
+kernel, adaptive integration, reverse composition, GPU timing, two workload
+ablations, and GPU-vs-CPU image comparison are implemented. The progressive
+methods and broader brush families remain outside the current subset. Measured
+values and exact settings are recorded in `current.md`.

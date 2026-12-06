@@ -21,6 +21,7 @@ struct ApplicationOptions {
     bool validation = false;
     bool eulerBaseline = false;
     std::string profileCsv;
+    std::string capturePpm;
 };
 
 // Owns the window, Vulkan context, swapchain, and per-frame synchronization, and
