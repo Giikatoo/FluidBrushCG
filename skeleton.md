@@ -12,7 +12,8 @@ not reproduced.
   swapchain.
 - Evaluates a deterministic procedural marble field in a compute shader.
 - Records left-mouse strokes as finite line segments. `R` clears the stroke
-  history, `Esc` exits, and `--frames N` runs a bounded smoke test.
+  history, `[` and `]` adjust the size, `Esc` exits, and `--frames N` runs a
+  bounded smoke test. Each segment stores its own brush radius.
   `--demo-segments N` injects a deterministic sinusoidal stroke.
 - For each output pixel, composes the stroke RDFs in reverse order, then
   evaluates the marble field once at the resulting source coordinate.
@@ -79,7 +80,9 @@ segment.
 - `--integrator midpoint|euler` selects adaptive midpoint or a first-order
   adaptive Euler baseline using the same body-frame kernel and step controller.
 - `--profile FILE.csv --warmup N` uses Vulkan timestamp queries to record
-  compute and fragment-stage GPU times, with median and IQR summaries.
+  compute and fragment-stage GPU times, per-frame active brush radius, and
+  median and IQR summaries. The title bar also displays FPS and mean canvas
+  compute time from completed GPU queries, refreshed roughly twice per second.
 - `--capture FILE.ppm` reads back the final RGBA8 canvas for comparison with
   the independent CPU numerical reference.
 - Two offscreen images alternate as compute output targets for frame

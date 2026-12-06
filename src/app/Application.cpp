@@ -395,7 +395,11 @@ bool Application::drawFrame() {
 
     frameIndex_ = (frameIndex_ + 1) % kFramesInFlight;
 
-    if (present == VK_ERROR_OUT_OF_DATE_KHR || present == VK_SUBOPTIMAL_KHR) {
+    if (present == VK_ERROR_OUT_OF_DATE_KHR) {
+        recreateSwapchain();
+        return false;
+    }
+    if (present == VK_SUBOPTIMAL_KHR) {
         recreateSwapchain();
     } else {
         vkCheck(present, "vkQueuePresentKHR");

@@ -64,3 +64,21 @@ if(MSVC)
 else()
     target_compile_options(FluidBrushCG PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(FluidBrushGpuTest
+        tests/test_gpu_brush.cpp
+        src/app/Window.cpp
+        src/brush/BrushRenderer.cpp
+        src/vulkan/Swapchain.cpp
+        src/vulkan/VulkanContext.cpp
+    )
+    add_dependencies(FluidBrushGpuTest FluidBrushShaders)
+    target_include_directories(FluidBrushGpuTest PRIVATE src)
+    target_link_libraries(FluidBrushGpuTest PRIVATE Vulkan::Vulkan glfw)
+    target_compile_definitions(FluidBrushGpuTest PRIVATE
+        FLUIDBRUSH_SHADER_DIR="${CMAKE_CURRENT_BINARY_DIR}/shaders"
+    )
+    add_test(NAME gpu_brush_radius COMMAND FluidBrushGpuTest)
+endif()

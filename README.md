@@ -32,12 +32,17 @@ Options include `--validation`, `--frames N`, `--resolution WxH`,
 integrator is adaptive midpoint; `euler` is a same-step-controller first-order
 baseline. Profiling records GPU compute and fragment-stage timestamps, along
 with device, canvas size, and segment count. Hold the left mouse button and
-drag to draw; press `R` to reset and `Esc` to quit. Example:
+drag to draw; tap `[` or `]` to decrease or increase the brush radius, press
+`R` to reset and `Esc` to quit. The window title shows the current brush
+radius, FPS, and GPU compute time; GPU time is shown as `N/A` when the selected
+queue does not support timestamps. FPS is presentation rate, while GPU time
+is the canvas compute pass only, not GPU utilization or total frame time.
 
 `--brush-radius` accepts values from 0.02 to 0.2 in canvas units (default
-0.07); it applies to the whole session and is chosen at startup. The canvas
-uses two units along its shorter side. The output is scaled to fill the window,
-which can stretch it if the canvas and window aspect ratios differ.
+0.07); it selects the initial size. Each new stroke segment keeps the radius
+used when it was drawn, so changing the size does not alter earlier strokes.
+The canvas uses two units along its shorter side. The output is scaled to fill
+the window, which can stretch it if the canvas and window aspect ratios differ.
 
 To save the final canvas, launch with `--capture canvas.ppm` and close the app
 normally. The file is a binary PPM containing the raw linear RGB canvas, not
@@ -76,8 +81,16 @@ documentation, and debugging; the project owner must review the results.
 
 ## Quality checks
 
-Run the repository integrity tests with Python 3.12 or newer:
+Run the numerical and repository tests with Python 3.12 or newer:
 
 ```powershell
 python -m unittest discover --start-directory tests --verbose
+```
+
+The GPU regression test requires a display and Vulkan validation layer. It
+checks that changing the radius preserves existing strokes and affects new
+ones:
+
+```powershell
+ctest --test-dir out/build --output-on-failure -R gpu_brush_radius
 ```
