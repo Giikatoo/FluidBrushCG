@@ -4,12 +4,15 @@
 #include "vulkan/VulkanCheck.h"
 #include "vulkan/VulkanContext.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace {
@@ -75,6 +78,37 @@ std::vector<char> readCapture(const std::filesystem::path& path) {
     return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
 }
 
+void writeSourceImage(const std::filesystem::path& path) {
+    // Top-down 2x2 TGA with red, mid-gray, and transparent pixels.
+    const unsigned char image[] = {
+        0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 32, 0x28,
+        0, 0, 255, 255, 128, 128, 128, 255,
+        0, 0, 255, 255, 255, 0, 0, 0,
+    };
+    std::ofstream file(path, std::ios::binary);
+    file.write(reinterpret_cast<const char*>(image), sizeof(image));
+    if (!file) {
+        throw std::runtime_error("Cannot write GPU test image");
+    }
+}
+
+void checkPixel(const std::vector<char>& capture, size_t width, size_t x, size_t y,
+                unsigned char r, unsigned char g, unsigned char b) {
+    const std::string header = "P6\n" + std::to_string(width) + " 36\n255\n";
+    if (capture.size() != header.size() + width * 36 * 3 ||
+        !std::equal(header.begin(), header.end(), capture.begin())) {
+        throw std::runtime_error("Unexpected GPU capture dimensions or header");
+    }
+    const size_t offset = header.size() + (y * width + x) * 3;
+    const unsigned char expected[] = {r, g, b};
+    for (size_t channel = 0; channel < 3; ++channel) {
+        const int actual = static_cast<unsigned char>(capture[offset + channel]);
+        if (std::abs(actual - expected[channel]) > 8) {
+            throw std::runtime_error("Imported image pixel does not match expected color");
+        }
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -83,12 +117,14 @@ int main() {
     const fs::path directory = fs::temp_directory_path() /
                                ("fluidbrush-gpu-test-" + std::to_string(suffix));
     const fs::path capturePath = directory / "capture.ppm";
+    const fs::path sourcePath = directory / "source.tga";
     bool directoryCreated = false;
     try {
         if (!fs::create_directory(directory)) {
             throw std::runtime_error("Cannot create unique GPU test directory");
         }
         directoryCreated = true;
+        writeSourceImage(sourcePath);
         {
             Window window(128, 72, "FluidBrushCG GPU test");
             VulkanContext context(window, true);
@@ -122,16 +158,40 @@ int main() {
             if (readCapture(capturePath) == mixedSizes) {
                 throw std::runtime_error("New stroke did not use the changed brush size");
             }
+
+            BrushRenderer imported(context, {64, 36}, swapchain.format(), sourcePath.string());
+            imported.enableCapture();
+            commands.capture(imported, {}, capturePath);
+            const auto importedOriginal = readCapture(capturePath);
+            checkPixel(importedOriginal, 64, 0, 0, 255, 255, 255);
+            checkPixel(importedOriginal, 64, 23, 9, 255, 0, 0);
+            checkPixel(importedOriginal, 64, 40, 9, 55, 55, 55);
+            checkPixel(importedOriginal, 64, 40, 27, 255, 255, 255);
+            commands.capture(imported, first, capturePath);
+            if (readCapture(capturePath) == importedOriginal) {
+                throw std::runtime_error("Brush did not change imported image");
+            }
+            commands.capture(imported, reset, capturePath);
+            if (readCapture(capturePath) != importedOriginal) {
+                throw std::runtime_error("Reset did not restore imported image");
+            }
+            imported.resize({72, 36}, swapchain.format());
+            commands.capture(imported, {}, capturePath);
+            const auto resized = readCapture(capturePath);
+            checkPixel(resized, 72, 0, 0, 255, 255, 255);
+            checkPixel(resized, 72, 27, 9, 255, 0, 0);
         }
         fs::remove(capturePath);
+        fs::remove(sourcePath);
         fs::remove(directory);
-        std::cout << "GPU brush radius regression test passed\n";
+        std::cout << "GPU brush radius and imported image regression tests passed\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "GPU brush radius regression test failed: " << error.what() << '\n';
         std::error_code cleanupError;
         if (directoryCreated) {
             fs::remove(capturePath, cleanupError);
+            fs::remove(sourcePath, cleanupError);
             fs::remove(directory, cleanupError);
         }
         return 1;

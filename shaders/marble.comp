@@ -13,9 +13,11 @@ layout(std430, set = 0, binding = 1) readonly buffer StrokeBuffer {
     StrokeSegment segments[];
 } strokeBuffer;
 
+layout(set = 0, binding = 2) uniform sampler2D sourceImage;
+
 layout(push_constant) uniform Parameters {
     vec2 resolution;
-    float padding;
+    uint useSourceImage;
     float alpha;
     uint segmentCount;
     uint integratorMode;
@@ -106,5 +108,25 @@ void main() {
 
     vec2 sourceUv = clamp(0.5 + p / (domainScale * parameters.resolution),
                           vec2(0.0), vec2(1.0));
-    imageStore(destinationImage, pixel, marble(sourceUv));
+    if (parameters.useSourceImage == 0) {
+        imageStore(destinationImage, pixel, marble(sourceUv));
+    } else {
+        vec2 imageSize = vec2(textureSize(sourceImage, 0));
+        float canvasAspect = parameters.resolution.x / parameters.resolution.y;
+        float imageAspect = imageSize.x / imageSize.y;
+        vec2 imageUv = sourceUv - 0.5;
+        if (canvasAspect > imageAspect) {
+            imageUv.x *= canvasAspect / imageAspect;
+        } else {
+            imageUv.y *= imageAspect / canvasAspect;
+        }
+        imageUv += 0.5;
+        vec4 color = vec4(1.0);
+        if (all(greaterThanEqual(imageUv, vec2(0.0))) &&
+            all(lessThanEqual(imageUv, vec2(1.0)))) {
+            vec4 source = textureLod(sourceImage, imageUv, 0.0);
+            color.rgb = mix(vec3(1.0), source.rgb, source.a);
+        }
+        imageStore(destinationImage, pixel, color);
+    }
 }

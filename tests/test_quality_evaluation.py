@@ -1,3 +1,6 @@
+import json
+import subprocess
+import sys
 import unittest
 
 from tools.quality_evaluation import affected_metrics, image_metrics, make_stroke, render
@@ -33,6 +36,14 @@ class QualityEvaluationTests(unittest.TestCase):
         self.assertNotEqual(default, wider)
         self.assertEqual(render(16, 9, [], 0.1, "midpoint", 0.07),
                          render(16, 9, [], 0.1, "midpoint", 0.12))
+
+    def test_evaluator_accepts_app_maximum_brush_radius(self):
+        result = subprocess.run(
+            [sys.executable, "-m", "tools.quality_evaluation", "--width", "8",
+             "--height", "8", "--segments", "1", "--brush-radius", "0.22"],
+            check=True, capture_output=True, text=True,
+        )
+        self.assertEqual(json.loads(result.stdout)["settings"]["epsilon"], 0.22)
 
 
 if __name__ == "__main__":

@@ -22,11 +22,12 @@ class BrushRenderer {
 public:
     static constexpr float kBrushEpsilon = 0.07F;
     static constexpr float kMinBrushRadius = 0.02F;
-    static constexpr float kMaxBrushRadius = 0.2F;
+    static constexpr float kMaxBrushRadius = 0.22F;
     static constexpr float kAdaptiveStepScale = 0.1F;
     static constexpr float kLocalizationGamma = 10.0F;
 
-    BrushRenderer(const VulkanContext& context, VkExtent2D extent, VkFormat swapchainFormat);
+    BrushRenderer(const VulkanContext& context, VkExtent2D extent, VkFormat swapchainFormat,
+                  const std::string& sourceImage = {});
     ~BrushRenderer();
 
     BrushRenderer(const BrushRenderer&) = delete;
@@ -57,7 +58,7 @@ private:
 
     struct alignas(8) PushConstants {
         float resolution[2];
-        float padding;
+        uint32_t useSourceImage;
         float alpha;
         uint32_t segmentCount;
         uint32_t integratorMode;
@@ -84,6 +85,8 @@ private:
 
     void createImageResources(VkExtent2D extent);
     void destroyImageResources() noexcept;
+    void createSourceImage(const std::string& path);
+    void destroySourceImage() noexcept;
     void createStrokeBuffers(VkDeviceSize segmentCapacity);
     void destroyStrokeBuffers() noexcept;
     void createCaptureBuffer();
@@ -100,6 +103,8 @@ private:
     const VulkanContext& context_;
     VkExtent2D extent_{};
     std::array<ImageResource, 2> images_{};
+    ImageResource sourceImage_{};
+    bool useSourceImage_ = false;
     VkSampler sampler_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout computeSetLayout_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout graphicsSetLayout_ = VK_NULL_HANDLE;

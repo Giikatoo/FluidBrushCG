@@ -22,6 +22,13 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(glfw)
 
+FetchContent_Declare(
+    stb
+    GIT_REPOSITORY https://github.com/nothings/stb.git
+    GIT_TAG 6b5799bae8a1fe3792691ef4b72ae26434c3e799
+)
+FetchContent_MakeAvailable(stb)
+
 add_executable(FluidBrushCG
     src/main.cpp
     src/app/Application.cpp
@@ -54,6 +61,7 @@ add_custom_target(FluidBrushShaders DEPENDS ${SHADER_OUTPUTS})
 add_dependencies(FluidBrushCG FluidBrushShaders)
 
 target_include_directories(FluidBrushCG PRIVATE src)
+target_include_directories(FluidBrushCG SYSTEM PRIVATE "${stb_SOURCE_DIR}")
 target_link_libraries(FluidBrushCG PRIVATE Vulkan::Vulkan glfw)
 target_compile_definitions(FluidBrushCG PRIVATE
     FLUIDBRUSH_SHADER_DIR="${CMAKE_CURRENT_BINARY_DIR}/shaders"
@@ -76,6 +84,7 @@ if(BUILD_TESTING)
     )
     add_dependencies(FluidBrushGpuTest FluidBrushShaders)
     target_include_directories(FluidBrushGpuTest PRIVATE src)
+    target_include_directories(FluidBrushGpuTest SYSTEM PRIVATE "${stb_SOURCE_DIR}")
     target_link_libraries(FluidBrushGpuTest PRIVATE Vulkan::Vulkan glfw)
     target_compile_definitions(FluidBrushGpuTest PRIVATE
         FLUIDBRUSH_SHADER_DIR="${CMAKE_CURRENT_BINARY_DIR}/shaders"

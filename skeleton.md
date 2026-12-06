@@ -10,13 +10,14 @@ not reproduced.
 
 - Opens a resizable 1280x720 GLFW window and creates a Vulkan 1.3 device and
   swapchain.
-- Evaluates a deterministic procedural marble field in a compute shader.
+- Evaluates a deterministic procedural marble field or samples an imported
+  image in a compute shader.
 - Records left-mouse strokes as finite line segments. `R` clears the stroke
   history, `[` and `]` adjust the size, `Esc` exits, and `--frames N` runs a
   bounded smoke test. Each segment stores its own brush radius.
   `--demo-segments N` injects a deterministic sinusoidal stroke.
 - For each output pixel, composes the stroke RDFs in reverse order, then
-  evaluates the marble field once at the resulting source coordinate.
+  evaluates the source field once at the resulting source coordinate.
 - Presents the compute result through a full-screen triangle.
 
 The initial image need not be a particular marble design. Mixwell's mapping
@@ -57,7 +58,7 @@ The step-size scale is `alpha=0.1`, the paper's stated example setting.
 When applying a stroke made of segments in chronological order, the shader
 visits them from last to first and updates `p += RDF(p)`, following equation
 32. Only after all segments have been composed does it evaluate the source
-marble field. This avoids resampling an already advected canvas after each
+marble field or sample the imported image. This avoids resampling an already advected canvas after each
 segment.
 
 ### Project-Specific Choices and Safeguards
@@ -65,7 +66,12 @@ segment.
 - The canvas domain has shorter side 2; pixel coordinates are mapped with
   `2/min(width,height)` so the brush remains circular if the window is not
   square. The default brush radius is `e=0.07`, adjustable at startup with
-  `--brush-radius` in the range 0.02 to 0.2.
+  `--brush-radius` in the range 0.02 to 0.22. Each `[` or `]` press adjusts
+  the radius by 0.05, clamped to that range.
+- `--image FILE` decodes an image to RGBA8 and uploads it once to an sRGB
+  sampled image. The compute shader samples it in linear space at the reverse
+  mapped coordinate, fits it within the canvas, and composites alpha over white.
+  The source survives canvas resize; resetting clears strokes, not the source.
 - A maximum influence distance of `gamma*e` with `gamma=10` is used. Distant
   segments are skipped; a smooth fade in the final 10% of the radius avoids a
   hard discontinuity. This is a practical localization approximation, not an
@@ -87,7 +93,7 @@ segment.
   the independent CPU numerical reference.
 - Two offscreen images alternate as compute output targets for frame
   synchronization. They are not fed back as the next frame's source texture;
-  each pass recomputes from the marble field and full stored RDF list.
+  each pass recomputes from the source field and full stored RDF list.
 
 ## Vulkan and Source Layout
 
@@ -99,9 +105,9 @@ segment.
 | `src/brush/BrushRenderer.*` | Images, descriptor sets, GPU stroke buffers, compute and display pipelines |
 | `src/vulkan/VulkanContext.*` | Vulkan instance/device, validation, queue |
 | `src/vulkan/Swapchain.*` | Swapchain and image views |
-| `shaders/marble.comp` | Mixwell RDF integration plus procedural source-field evaluation |
+| `shaders/marble.comp` | Mixwell RDF integration plus source-field evaluation or image sampling |
 | `shaders/fullscreen.*` | Present the computed canvas |
-| `CMakeLists.txt` | C++20 build, GLFW FetchContent, `glslc` SPIR-V compilation |
+| `CMakeLists.txt` | C++20 build, GLFW and stb FetchContent, `glslc` SPIR-V compilation |
 
 Build requirements: CMake 3.24+, Vulkan SDK 1.3+ with `glslc`, C++20 compiler,
 and Git for GLFW FetchContent.

@@ -180,9 +180,9 @@ def main():
     args = parser.parse_args()
     if (min(args.width, args.height, args.segments) <= 0 or
             not math.isfinite(args.reference_alpha) or args.reference_alpha <= 0.0 or
-            not math.isfinite(args.brush_radius) or not 0.02 <= args.brush_radius <= 0.2):
+            not math.isfinite(args.brush_radius) or not 0.02 <= args.brush_radius <= 0.22):
         parser.error("dimensions, segment count, and reference alpha must be positive; "
-                     "brush radius must be between 0.02 and 0.2")
+                     "brush radius must be between 0.02 and 0.22")
 
     stroke = make_stroke(args.segments)
     reference, affected = render(args.width, args.height, stroke, args.reference_alpha,

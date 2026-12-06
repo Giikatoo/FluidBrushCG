@@ -7,6 +7,12 @@
 #include <charconv>
 #include <cmath>
 #include <system_error>
+#include <vector>
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 
 namespace {
 
@@ -46,6 +52,7 @@ void printUsage() {
         "Usage: FluidBrushCG [--validation] [--frames N] [--resolution WxH] "
         "[--demo-segments N] [--profile FILE.csv] [--warmup N]\n"
         "         [--integrator midpoint|euler] [--capture FILE.ppm] [--brush-radius N]\n"
+        "         [--image FILE]\n"
         "  --validation  enable the Khronos validation layer (default in Debug builds)\n"
         "  --frames N    exit after N presented frames (smoke testing)\n"
         "  --resolution  evaluate the canvas at WxH (default: match window)\n"
@@ -54,7 +61,8 @@ void printUsage() {
         "  --warmup N    frames excluded from profile statistics (default: 30)\n"
         "  --integrator  midpoint (default) or adaptive Euler baseline\n"
         "  --capture PPM save the final GPU canvas as a binary PPM image\n"
-        "  --brush-radius N set brush radius in canvas units (0.02-0.2; default 0.07)");
+        "  --brush-radius N set brush radius in canvas units (0.02-0.22; default 0.07)\n"
+        "  --image FILE  use an image as the starting canvas (default: procedural marble)");
 }
 
 bool parseArguments(int argc, char** argv, ApplicationOptions& options) {
@@ -95,6 +103,11 @@ bool parseArguments(int argc, char** argv, ApplicationOptions& options) {
             if (options.capturePpm.empty()) {
                 return false;
             }
+        } else if (std::strcmp(argv[i], "--image") == 0 && i + 1 < argc) {
+            options.sourceImage = argv[++i];
+            if (options.sourceImage.empty()) {
+                return false;
+            }
         } else if (std::strcmp(argv[i], "--brush-radius") == 0 && i + 1 < argc) {
             if (!parseBrushRadius(argv[++i], options.brushRadius)) {
                 return false;
@@ -113,11 +126,12 @@ bool parseArguments(int argc, char** argv, ApplicationOptions& options) {
 
 }  // namespace
 
-int main(int argc, char** argv) {
+int runApplication(int argc, char** argv) {
     if (argc == 2 && std::strcmp(argv[1], "--help") == 0) {
         printUsage();
         return 0;
     }
+
     ApplicationOptions options;
     if (!parseArguments(argc, argv, options)) {
         printUsage();
@@ -133,3 +147,36 @@ int main(int argc, char** argv) {
     }
     return 0;
 }
+
+#ifdef _WIN32
+int wmain(int argc, wchar_t** argv) {
+    std::vector<std::string> arguments;
+    std::vector<char*> pointers;
+    arguments.reserve(static_cast<size_t>(argc));
+    pointers.reserve(static_cast<size_t>(argc));
+    for (int i = 0; i < argc; ++i) {
+        const int length = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, argv[i], -1,
+                                                nullptr, 0, nullptr, nullptr);
+        if (length == 0) {
+            std::fprintf(stderr, "Fatal error: Cannot convert command-line argument to UTF-8\n");
+            return 1;
+        }
+        std::string value(static_cast<size_t>(length), '\0');
+        if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, argv[i], -1, value.data(),
+                                length, nullptr, nullptr) == 0) {
+            std::fprintf(stderr, "Fatal error: Cannot convert command-line argument to UTF-8\n");
+            return 1;
+        }
+        value.pop_back();
+        arguments.push_back(std::move(value));
+    }
+    for (std::string& value : arguments) {
+        pointers.push_back(value.data());
+    }
+    return runApplication(argc, pointers.data());
+}
+#else
+int main(int argc, char** argv) {
+    return runApplication(argc, argv);
+}
+#endif

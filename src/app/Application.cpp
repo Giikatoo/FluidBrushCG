@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <iomanip>
 #include <limits>
 
@@ -12,7 +13,7 @@ namespace {
 
 constexpr int kInitialWidth = 1280;
 constexpr int kInitialHeight = 720;
-constexpr float kBrushRadiusStep = 0.01F;
+constexpr float kBrushRadiusStep = 0.05F;
 
 // Linear values; the sRGB swapchain format encodes them on write.
 constexpr VkClearColorValue kClearColor = {{0.02F, 0.03F, 0.05F, 1.0F}};
@@ -81,7 +82,7 @@ Application::Application(const ApplicationOptions& options)
       context_(window_, options.validation),
       swapchain_(context_, window_),
       renderer_(context_, initialCanvasExtent(options, swapchain_.extent()),
-                swapchain_.format()) {
+                swapchain_.format(), options.sourceImage) {
     try {
         createFrameResources();
         createRenderFinishedSemaphores();
@@ -232,7 +233,8 @@ void Application::createProfileResources() {
     if (options_.profileCsv.empty()) {
         return;
     }
-    profileStream_.open(options_.profileCsv, std::ios::out | std::ios::trunc);
+    profileStream_.open(std::filesystem::u8path(options_.profileCsv),
+                        std::ios::out | std::ios::trunc);
     if (!profileStream_) {
         throw std::runtime_error("Cannot open profile CSV: " + options_.profileCsv);
     }
