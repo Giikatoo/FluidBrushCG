@@ -19,6 +19,7 @@ public:
     void requestClose();
     void pollEvents() const;
     void waitEvents() const;
+    void setTitle(const char* title) const;
     bool isKeyPressed(int key) const;
     bool isMouseButtonPressed(int button) const;
     std::pair<double, double> cursorPosition() const;

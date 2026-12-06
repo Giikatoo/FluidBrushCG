@@ -1,139 +1,175 @@
-# Current Project Status
+# คู่มือและสถานะของ FluidBrushCG
 
-Updated: 2026-12-06
+อัปเดต: 6 ธันวาคม 2026
 
-## Status
+## แอปนี้คืออะไร
 
-The application renders procedural marble and applies interactive finite
-Mixwell strokes on the GPU. It now has a repeatable Euler baseline, GPU
-timestamp profiling, resolution/workload controls, GPU canvas capture, and
-GPU-vs-CPU quality measurements. This is a useful evaluated subset, not a
-complete reproduction of the paper or a finished course submission.
+FluidBrushCG คือแอปทดลองวาดภาพที่เริ่มต้นด้วยลายหินอ่อนซึ่งสร้างด้วย
+สูตรคณิตศาสตร์ เมื่อกดเมาส์ซ้ายแล้วลาก สีและเส้นลายบริเวณที่ลากจะบิดและ
+ไหลตามแปรง คล้ายการใช้แท่งคนสีบนผิวน้ำ ไม่ใช่การทาสีใหม่ทับลงบนภาพ
 
-## Implemented
+โปรเจกต์ใช้ C++ และ Vulkan ให้การ์ดจอ (GPU) สร้างภาพและคำนวณผลของแปรง
+แนวคิดของแปรงอ้างอิงส่วนหนึ่งจากงานวิจัย Mixwell แต่ไม่ได้ตั้งใจสร้าง
+โปรแกรมเลียนแบบงานวิจัยทั้งระบบ ลายหินอ่อนเป็นแบบที่โปรเจกต์สร้างเอง
+ไม่ใช่ภาพตัวอย่างที่ Mixwell บังคับให้ใช้
 
-- Vulkan 1.3 application, resizable GLFW window, swapchain, dynamic rendering,
-  synchronization2, and optional validation.
-- Deterministic procedural marble is evaluated at the final backtraced source
-  coordinate; brush operations do not repeatedly resample an intermediate
-  canvas. The marble field uses trigonometric warping so independent CPU and
-  GPU calculations remain comparable despite floating-point hash divergence.
-- GPU Kelvinlet-style brush kernel from Mixwell equations 26-28 and body-frame
-  `rdSegment` using `K_B = K - I`, adaptive midpoint integration, and reverse
-  chronological composition. The integration step scale is `alpha = 0.1`;
-  each segment is guarded at 1024 steps.
-- A localized smoothstep mask uses `gamma = 10` brush radii to avoid evaluating
-  distant segments. Its fade interval is a project-specific approximation.
-- Interactive mouse strokes, `R` to reset, and `Esc` to exit. Stroke buffers
-  grow geometrically up to the device's `maxStorageBufferRange` and available
-  memory; there is no project-imposed stroke-count limit.
-- `--resolution WxH` selects canvas dimensions independently from the window;
-  `--demo-segments N` creates a deterministic sinusoidal test stroke.
-- `--integrator midpoint|euler` selects Mixwell's midpoint integration or a
-  first-order adaptive Euler baseline using the same body-frame kernel and
-  step-size controller.
-- `--profile FILE.csv --warmup N` uses Vulkan timestamps to record compute and
-  fragment-stage GPU times, device metadata, per-frame resolution and segment
-  count, then summarizes median and interquartile range (IQR).
-- `--capture FILE.ppm` reads back the final RGBA8 GPU canvas for numerical
-  comparison with the CPU reference.
-- `tools/quality_evaluation.py` renders a deterministic CPU proxy for midpoint
-  and Euler, compares both against a smaller-step midpoint reference, and can
-  compare a captured GPU canvas to that same reference.
+## สิ่งที่ทำได้
 
-The initial texture is not specified by Mixwell; procedural marble is the
-project brief's selected source field. “90% similarity” is not a measured
-property, so no reproduction percentage is claimed.
+| สิ่งที่ต้องการ | วิธีใช้ |
+| --- | --- |
+| ผสมลาย | กดเมาส์ซ้ายค้างแล้วลากบนภาพ |
+| เริ่มใหม่ | กด `R` เพื่อล้างรอยแปรงทั้งหมดและกลับไปยังลายเริ่มต้น |
+| ออกจากโปรแกรม | กด `Esc` หรือปิดหน้าต่าง |
+| เปลี่ยนขนาดภาพ | ใส่ `--resolution กว้างxสูง` ตอนเปิดโปรแกรม |
+| เปลี่ยนขนาดแปรง | ใส่ `--brush-radius ตัวเลข` ตอนเปิดโปรแกรม |
+| บันทึกภาพ | ใส่ `--capture ชื่อไฟล์.ppm` ตอนเปิด แล้วปิดโปรแกรมตามปกติ |
+| ดูคำสั่งทั้งหมด | เรียกโปรแกรมพร้อม `--help` |
 
-## GPU Measurements
+การคลิกโดยไม่ลากจะไม่เกิดรอย เพราะแปรงนี้ใช้การเคลื่อนที่เพื่อดึงลาย
+สามารถลากหลายครั้งต่อกันได้ รอยเดิมจะยังอยู่จนกว่าจะกด `R` หรือปิดแอป
+การขยายหน้าต่างทำได้ แต่ถ้าสัดส่วนหน้าต่างไม่ตรงกับภาพ ภาพที่แสดงจะถูก
+ยืดตามหน้าต่าง
 
-All rows used an NVIDIA GeForce RTX 4060 Laptop GPU, the Debug build, six
-warm-up frames, and 30 measured frames. The validation layer was enabled for
-all runs. Times are medians and IQRs from the application's GPU timestamp
-queries; `compute` is the canvas pass, while `fragment` measures the
-full-screen fragment stage, not total presentation latency.
+ขนาดแปรงเริ่มต้นคือ `0.07` และกำหนดได้ตั้งแต่ `0.02` ถึง `0.2`
+ตัวเลขนี้เป็นหน่วยภายในของภาพ โดยด้านสั้นของภาพยาว 2 หน่วย ค่าที่มากขึ้น
+ทำให้แปรงมีบริเวณที่ส่งผลกว้างขึ้น ค่าที่เลือกใช้กับรอยทุกเส้นในรอบที่
+เปิดโปรแกรมนั้น ไม่สามารถเปลี่ยนระหว่างลากได้
 
-| Integrator / ablation | Canvas | Segments | Compute median (ms) | Compute IQR (ms) | Fragment median (ms) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Adaptive midpoint | 256x144 | 16 | 0.036656 | 0.014216 | 0.009216 |
-| Adaptive Euler baseline | 256x144 | 16 | 0.028192 | 0.014104 | 0.009216 |
-| Midpoint, higher resolution | 512x288 | 16 | 0.070112 | 0.006496 | 0.009216 |
-| Midpoint, more segments | 256x144 | 64 | 0.097088 | 0.010848 | 0.009216 |
+## วิธีเริ่มใช้งาน
 
-The baseline differs only in using a first-order Euler update instead of the
-midpoint update; both use the same ODE, epsilon, adaptive step controller,
-stroke, localization mask, and GPU. These measurements show this device/build
-and these workloads only; they are not cross-device performance claims.
-The canvas pass became slower both when pixel count increased fourfold
-(256x144 to 512x288) and when stroke length increased from 16 to 64 segments.
-
-## Image Quality Evaluation
-
-Command:
+ต้องมี CMake 3.24 ขึ้นไป, คอมไพเลอร์ C++20, Git และ Vulkan SDK 1.3 ขึ้นไป
+ที่มี `glslc` รวมถึงการ์ดจอและไดรเวอร์ที่รองรับ Vulkan 1.3 ขั้นตอนตั้งค่า
+ต้องใช้อินเทอร์เน็ตเพื่อให้ CMake ดาวน์โหลด GLFW ครั้งแรก คำสั่งตัวอย่าง
+สำหรับ PowerShell:
 
 ```powershell
-python tools\quality_evaluation.py --width 64 --height 36 --segments 8
+cmake -S . -B out/build -DCMAKE_BUILD_TYPE=Debug
+cmake --build out/build
+.\out\build\FluidBrushCG.exe
 ```
 
-Settings: `epsilon=0.07`, tested `alpha=0.1`, and a same-kernel adaptive
-midpoint reference at `alpha=0.025`. RGB errors compare CPU-rendered images
-over the complete image domain. For an actual GPU comparison, capture a canvas
-and add `--gpu-capture`:
+ตัวอย่างเปิดภาพ 1920×1080 ใช้แปรงใหญ่ขึ้น และบันทึกผลเมื่อปิดโปรแกรม:
 
 ```powershell
-out\brush-milestone\FluidBrushCG.exe --validation --frames 2 `
-  --resolution 64x36 --demo-segments 8 --capture out\brush-milestone\capture.ppm
-python tools\quality_evaluation.py --width 64 --height 36 --segments 8 `
-  --gpu-capture out\brush-milestone\capture.ppm
+.\out\build\FluidBrushCG.exe --resolution 1920x1080 --brush-radius 0.12 --capture canvas.ppm
 ```
 
-| Method | MSE | PSNR (dB) | Global SSIM |
+ไฟล์ `canvas.ppm` เป็นภาพ PPM แบบไบนารี ต้องใช้โปรแกรมดูภาพที่รองรับ PPM
+หรือแปลงเป็น PNG ด้วยโปรแกรมอื่น ไฟล์นี้เก็บภาพจาก canvas โดยตรงก่อน
+ขั้นตอนแปลงสีเพื่อแสดงบนหน้าจอ จึงอาจดูต่างจากภาพในหน้าต่างเมื่อเปิดด้วย
+โปรแกรมที่ตีความค่าสีต่างกัน
+
+หากไม่ระบุ `--resolution` ภาพจะมีความละเอียดตามหน้าต่าง และสร้างใหม่เมื่อ
+เปลี่ยนขนาดหน้าต่าง หากระบุไว้ ความละเอียดภาพจะคงที่แม้หน้าต่างเปลี่ยนขนาด
+ภาพใช้หน่วยความจำและเวลาคำนวณมากขึ้นเมื่อเพิ่มความละเอียด
+
+## แอปทำงานอย่างไร
+
+1. **สร้างลายเริ่มต้น:** GPU คำนวณสีของลายหินอ่อนจากตำแหน่ง ไม่ได้ขยายภาพ
+   สำเร็จรูป จึงขอภาพขนาดอื่นได้ภายในขีดจำกัดของเครื่อง
+2. **รับการลาก:** โปรแกรมเก็บเส้นทางเมาส์เป็นท่อนเส้นสั้น ๆ รอยที่ลากเร็ว
+   มากจะถูกแบ่งเป็นท่อนย่อยเพื่อช่วยให้คำนวณได้ครบ
+3. **คำนวณการไหล:** สำหรับแต่ละจุดของภาพ GPU ไล่ย้อนผ่านเส้นทางแปรงจาก
+   รอยใหม่ไปหารอยเก่า แล้วหาว่าจุดนั้นควรหยิบสีจากตำแหน่งใดของลายเดิม
+   วิธีนี้อาศัยแบบจำลองแปรงส่วนหนึ่งจาก Mixwell และประมาณผลไกลจากแปรง
+   ด้วยการค่อย ๆ ลดอิทธิพลลง
+4. **แสดงผล:** GPU ประเมินสีลายหินอ่อนที่ตำแหน่งต้นทาง แล้วส่งภาพไป
+   แสดงในหน้าต่าง ภาพไม่ได้ถูกบันทึกและนำมาบิดซ้ำทีละรอบ
+
+วิธีนี้เป็นการจำลองรูปแบบการไหลเพื่อสร้างภาพ ไม่ใช่การจำลองน้ำจริง
+ความหนืด ความเฉื่อย หรือการผสมเม็ดสีจริง ๆ ลายมีลักษณะต่างจากการ
+วาดด้วยพู่กันสีทั่วไป
+
+## ข้อจำกัดที่ควรรู้
+
+- ไม่มีจำนวนรอยแปรงสูงสุดที่กำหนดตายตัว แต่หน่วยความจำและขีดจำกัดของ
+  GPU มีอยู่จริง โปรแกรมจะแจ้งข้อผิดพลาดหากเก็บรอยเพิ่มไม่ได้ ยิ่งมีรอย
+  มาก ยิ่งต้องคำนวณมากและอาจช้าลง
+- แบบจำลองลดอิทธิพลเมื่ออยู่ไกลจากแปรง และมีตัวป้องกันจำนวนรอบคำนวณ
+  ต่อท่อนเส้น จึงเป็นการประมาณ ไม่ใช่ผลเหมือนงานวิจัยทุกประการ
+- ไม่มีเลเยอร์ ย้อนกลับทีละรอย เลือกสีพู่กัน หรือจำลองของเหลวแบบเต็ม
+  เพราะนอกขอบเขตแอปทดลองนี้ กด `R` จะล้างทุกเส้นพร้อมกัน
+- การวัดคุณภาพด้านล่างเป็นเพียงกรณีทดสอบที่กำหนด ไม่ได้หมายความว่า
+  ทุกภาพหรือทุกเครื่องจะได้ผลเท่ากัน
+
+## วิธีวัดและผลที่ทดสอบ
+
+สำหรับผู้ที่ต้องการทดสอบซ้ำ โปรแกรมมีรอยทดสอบแบบเดิมทุกครั้งด้วย
+`--demo-segments N` และวัดเวลาจาก GPU ด้วย `--profile ไฟล์.csv` โดย
+`--warmup N` กำหนดจำนวนเฟรมแรกที่ไม่นำมาคิดสถิติ ตัวอย่าง:
+
+```powershell
+.\out\build\FluidBrushCG.exe --validation --frames 230 --resolution 1920x1080 `
+  --demo-segments 8 --warmup 30 --profile profile.csv
+```
+
+ไฟล์ CSV มีเวลาคำนวณ canvas, เวลาขั้นแสดงผลบางส่วน, ข้อมูล GPU, ค่ากลาง
+และการกระจายของเวลาที่วัด ค่าดังกล่าวไม่ใช่ FPS หรือเวลาตอบสนองทั้งหมด
+ของผู้ใช้ และไม่รวมเวลาบันทึกภาพ
+
+ทดสอบบน NVIDIA GeForce RTX 4060 Laptop GPU ใน Debug โดยเปิด Vulkan
+validation และวัด 200 เฟรมหลัง warm-up 30 เฟรม เวลาในตารางเป็นค่ากลาง
+ของงานคำนวณ canvas ทั้งภาพ ไม่ใช่เวลาเฉพาะพิกเซลที่แปรงสัมผัส:
+
+| ความละเอียด | จำนวนท่อนเส้นทดสอบ | ค่ากลาง (มิลลิวินาที) | ช่วง IQR (มิลลิวินาที) |
 | --- | ---: | ---: | ---: |
-| Adaptive midpoint | 3.7837e-09 | 84.221 | 0.99999996 |
-| Adaptive Euler baseline | 4.0180e-05 | 43.960 | 0.99959452 |
+| 1920×1080 รอบที่ 1 | 8 | 0.435856 | 0.000744 |
+| 1920×1080 รอบที่ 2 | 8 | 0.436000 | 0.000832 |
+| 512×512 | 8 | 0.092416 | 0.001096 |
+| 2560×1440 | 8 | 0.764416 | 0.001344 |
+| 1920×1080 | 1 | 0.360800 | 0.000872 |
+| 1920×1080 | 4 | 0.396736 | 0.000840 |
 
-The reported SSIM is the global moment-based form implemented by the script,
-not windowed SSIM. The CPU rows compare Python float64 calculations to the
-smaller-step Python reference. A GPU canvas was captured at 64x36 with eight
-segments and compared to that reference:
+เป้าหมายในข้อเสนอคือค่ากลางไม่เกิน 16.6 มิลลิวินาทีที่ 1080p สำหรับ
+workload ที่กำหนด ผลสองรอบนี้ผ่านเป้าหมายบนเครื่องทดสอบนี้ แต่ไม่รับประกัน
+ว่าเส้นทางหรือจำนวนรอยอื่นจะเร็วเท่ากัน จำนวนท่อนที่เปลี่ยนใช้การแบ่ง
+เส้นทางทดสอบเดียวกันให้ละเอียดต่างกัน จึงไม่ใช่การเปรียบเทียบเส้นทางที่
+เหมือนกันทุกประการ สำหรับภาพสี่เหลี่ยมจัตุรัส สัดส่วนพื้นที่และลายต่างจาก
+ภาพ 16:9 จึงไม่ใช่การเปลี่ยนจำนวนพิกเซลเพียงอย่างเดียว
+ภาพ canvas สองชุดแบบ RGBA8 ใช้เนื้อที่ภาพรวมประมาณ 15.82 MiB ที่
+1920×1080 หรือ 28.13 MiB ที่ 2560×1440 ทั้งนี้ยังไม่รวม swapchain,
+หน่วยความจำสำหรับรอยแปรง และส่วนเผื่อที่ไดรเวอร์จัดสรร
 
-| Comparison | MSE | PSNR (dB) | Global SSIM |
-| --- | ---: | ---: | ---: |
-| Captured GPU canvas vs. CPU reference | 1.3423e-06 | 58.721 | 0.99998680 |
-| Captured GPU canvas vs. CPU midpoint (`alpha=0.1`) | 1.3400e-06 | 58.729 | 0.99998683 |
+เพื่อใช้เป็นจุดเปรียบเทียบ ยังมีวิธี `--integrator euler` ซึ่งใช้สูตร
+การไหลและเส้นทางเดียวกัน แต่คำนวณแต่ละก้าวแบบง่ายกว่า บนเครื่องและ
+workload 1080p/8 ท่อนเดียวกันได้ค่ากลาง 0.311776 มิลลิวินาที
+(IQR 0.000904) วิธีนี้เร็วกว่าในกรณีที่วัด แต่เป็น baseline แบบ Euler
+**ไม่ใช่** baseline แบบผสมสีตรงที่ระบุในข้อเสนอตอนแรก และไม่ควรนำผลนี้ไป
+อ้างว่าแปรงหลักเร็วกว่า baseline
 
-This capture includes GPU float32 arithmetic and RGBA8 quantization. It is
-still a small deterministic test, not a perceptual study or correctness proof
-against Mixwell's source implementation.
+ส่วนการประเมินคุณภาพใช้ภาพ GPU ที่บันทึกจริง เทียบกับภาพอ้างอิง CPU ที่
+คำนวณด้วยขั้นย่อยละเอียดกว่า ในพื้นที่ที่แนวคำนวณย้อนของภาพอ้างอิง
+เข้าใกล้เส้นทางแปรงภายใน 10 เท่าของขนาดแปรง ตัวเลขนี้เป็นการวัดสี RGB
+แบบเชิงเส้นก่อนแปลงสีเพื่อแสดงหน้าจอ ไม่ใช่คะแนนความสวยหรือความเหมือน
+งานวิจัย สูตรและคำสั่งรันทดลองอยู่ใน [README.md](README.md)
 
-## Verification Performed
+ในการทดสอบภาพ 64×36, 8 ท่อน, ขนาดแปรง 0.07 มีพื้นที่ตามเกณฑ์ดังกล่าว
+1,318 พิกเซล ได้ PSNR **58.67 dB** เทียบภาพอ้างอิง สูงกว่าเป้าหมายขั้นต่ำ
+35 dB สำหรับกรณีนี้เท่านั้น ไม่ใช่ผลทดสอบคุณภาพที่ 1080p เมื่อเปลี่ยน
+ขนาดแปรงเป็น 0.12 ได้ 55.81 dB บนพื้นที่ 2,228 พิกเซล ภาพอ้างอิงใช้
+แบบจำลองและการจำกัดอิทธิพลเดียวกับแอป จึงตรวจความสอดคล้องในการคำนวณ
+ไม่ใช่หลักฐานยืนยันความถูกต้องของแบบจำลองทางฟิสิกส์
 
-- Built the application and GLSL shaders with Clang 23.1.4, CMake/Ninja,
-  Vulkan SDK 1.4.363, and `glslc` in `out/brush-milestone`.
-- Ran a Vulkan validation smoke test with `--frames 8 --resolution 256x144
-  --demo-segments 129 --profile ... --warmup 2`; it exited successfully with
-  validation enabled and no validation warnings/errors printed.
-- Ran a validated 64x36 GPU capture with eight demo segments and compared its
-  RGB output against the CPU reference; no validation warnings/errors printed.
-- Ran the four GPU measurement cases above. Each completed successfully and
-  wrote 30 measured frames to CSV.
-- `python -m unittest discover --start-directory tests --verbose` passes all
-  4 tests, including the CPU integrator comparison.
-- `git diff --check` passes.
+## การตรวจสอบและงานที่ยังต้องทำ
 
-## Not Yet Implemented / Limitations
+- แอปและ shader สร้างสำเร็จด้วย CMake/Ninja และ Vulkan SDK บน Windows
+- มีการรัน Vulkan validation สำหรับภาพทดสอบและการวัด GPU ข้างต้น
+- ชุดทดสอบ Python ผ่าน 7 รายการ ครอบคลุมเครื่องมือประเมินและความครบถ้วน
+  ของ repository
+- ตรวจภาพที่ไม่มีรอยเทียบกับภาพที่มีรอย และตรวจว่าการเปลี่ยนขนาดแปรง
+  ทำให้ภาพเปลี่ยน รวมถึงรันทดสอบ 129 ท่อนเส้นที่ขนาดแปรงต่ำสุดด้วย
+  validation พร้อมจับภาพและวัดเวลา
+- ตรวจว่าคำสั่งที่มีตัวเลขติดลบ ตัวเลขไม่ถูกต้อง หรือความละเอียดเกิน
+  ขีดจำกัดของ GPU ถูกปฏิเสธและแจ้งข้อผิดพลาด
+- ยังไม่ได้ยืนยันการลากเมาส์จริง การย่อ/ขยายหน้าต่าง และภาพด้วยการตรวจ
+  สายตาในรอบล่าสุด ควรทดลองบนเครื่องผู้ใช้ก่อนส่งงาน
+- รายงานวิชา วิดีโอเดโม และหน้าโครงงานยังต้องจัดทำและตรวจโดยผู้ส่งงาน
 
-- Visual appearance and interactive strokes have not been independently
-  reviewed; the numerical GPU check uses a small deterministic test case.
-- Progressive Roberts R2 sampling/temporal accumulation, `rdLine`, affine
-  brushes, and several paper examples are not implemented.
-- The smooth localization mask changes the far field; the 1024-step guard can
-  truncate unusually long integrations.
-- The brush models the paper's quasi-static potential flow, not inertia,
-  turbulence, or physical pigment transport.
-- A course report, demo video, project page, and final research/AI-use
-  attribution still need to be prepared.
-- Build and runtime verification cover one Windows machine/GPU only.
+## ที่มาและการใช้ AI
 
-`AGENT.md` requires that this status file be updated as implementation and
-verification change.
+- แนวคิดแปรงบางส่วน: [Mixwell: Sharp 2D Fluid Brushes for Progressive
+  Physics-Based Mixing](https://dougjam.github.io/mixwell-2026/)
+- ลายหินอ่อนสร้างด้วยสูตรในโปรเจกต์ ไม่ได้ใช้ภาพจากภายนอก GLFW เป็น
+  ไลบรารีสำหรับหน้าต่างและ input; Vulkan SDK ต้องติดตั้งแยก
+- ใช้ AI ช่วยเขียนและแก้ไขโค้ด shader เครื่องมือประเมิน และเอกสาร ผู้พัฒนา
+  ต้องตรวจสอบ ทำความเข้าใจ และรับผิดชอบผลก่อนส่งงาน

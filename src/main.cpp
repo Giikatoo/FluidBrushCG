@@ -4,47 +4,48 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <charconv>
+#include <cmath>
+#include <system_error>
 
 namespace {
 
+template <typename T>
+bool parseUnsigned(const char* begin, const char* end, T& result) {
+    const auto parsed = std::from_chars(begin, end, result);
+    return parsed.ec == std::errc{} && parsed.ptr == end;
+}
+
 bool parseResolution(const char* value, uint32_t& width, uint32_t& height) {
-    int consumed = 0;
-    unsigned int parsedWidth = 0;
-    unsigned int parsedHeight = 0;
-    if (std::sscanf(value, "%ux%u%n", &parsedWidth, &parsedHeight, &consumed) != 2 ||
-        value[consumed] != '\0' || parsedWidth == 0 || parsedHeight == 0) {
+    const char* separator = std::strchr(value, 'x');
+    const char* end = value + std::strlen(value);
+    if (separator == nullptr || !parseUnsigned(value, separator, width) ||
+        !parseUnsigned(separator + 1, end, height) || width == 0 || height == 0) {
         return false;
     }
-    width = parsedWidth;
-    height = parsedHeight;
     return true;
 }
 
 bool parseSegmentCount(const char* value, uint32_t& segmentCount) {
-    char* end = nullptr;
-    const unsigned long long parsed = std::strtoull(value, &end, 10);
-    if (end == value || *end != '\0' || parsed == 0 || parsed > UINT32_MAX) {
-        return false;
-    }
-    segmentCount = static_cast<uint32_t>(parsed);
-    return true;
+    return parseUnsigned(value, value + std::strlen(value), segmentCount) && segmentCount != 0;
 }
 
 bool parseFrameCount(const char* value, uint32_t& frameCount) {
+    return parseUnsigned(value, value + std::strlen(value), frameCount);
+}
+
+bool parseBrushRadius(const char* value, float& radius) {
     char* end = nullptr;
-    const unsigned long long parsed = std::strtoull(value, &end, 10);
-    if (end == value || *end != '\0' || parsed > UINT32_MAX) {
-        return false;
-    }
-    frameCount = static_cast<uint32_t>(parsed);
-    return true;
+    radius = std::strtof(value, &end);
+    return end != value && *end == '\0' && std::isfinite(radius) &&
+           radius >= BrushRenderer::kMinBrushRadius && radius <= BrushRenderer::kMaxBrushRadius;
 }
 
 void printUsage() {
     std::puts(
         "Usage: FluidBrushCG [--validation] [--frames N] [--resolution WxH] "
         "[--demo-segments N] [--profile FILE.csv] [--warmup N]\n"
-        "         [--integrator midpoint|euler] [--capture FILE.ppm]\n"
+        "         [--integrator midpoint|euler] [--capture FILE.ppm] [--brush-radius N]\n"
         "  --validation  enable the Khronos validation layer (default in Debug builds)\n"
         "  --frames N    exit after N presented frames (smoke testing)\n"
         "  --resolution  evaluate the canvas at WxH (default: match window)\n"
@@ -52,7 +53,8 @@ void printUsage() {
         "  --profile CSV export GPU compute/graphics timestamps after warm-up\n"
         "  --warmup N    frames excluded from profile statistics (default: 30)\n"
         "  --integrator  midpoint (default) or adaptive Euler baseline\n"
-        "  --capture PPM save the final GPU canvas as a binary PPM image");
+        "  --capture PPM save the final GPU canvas as a binary PPM image\n"
+        "  --brush-radius N set brush radius in canvas units (0.02-0.2; default 0.07)");
 }
 
 bool parseArguments(int argc, char** argv, ApplicationOptions& options) {
@@ -93,10 +95,13 @@ bool parseArguments(int argc, char** argv, ApplicationOptions& options) {
             if (options.capturePpm.empty()) {
                 return false;
             }
+        } else if (std::strcmp(argv[i], "--brush-radius") == 0 && i + 1 < argc) {
+            if (!parseBrushRadius(argv[++i], options.brushRadius)) {
+                return false;
+            }
         } else if (std::strcmp(argv[i], "--frames") == 0 && i + 1 < argc) {
-            char* end = nullptr;
-            options.maxFrames = std::strtoull(argv[++i], &end, 10);
-            if (end == argv[i] || *end != '\0') {
+            const char* value = argv[++i];
+            if (!parseUnsigned(value, value + std::strlen(value), options.maxFrames)) {
                 return false;
             }
         } else {
@@ -109,6 +114,10 @@ bool parseArguments(int argc, char** argv, ApplicationOptions& options) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::strcmp(argv[1], "--help") == 0) {
+        printUsage();
+        return 0;
+    }
     ApplicationOptions options;
     if (!parseArguments(argc, argv, options)) {
         printUsage();

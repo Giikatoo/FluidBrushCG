@@ -71,7 +71,7 @@ def rd_segment(point, a, b, epsilon, alpha, integrator):
         x[0] += dx[0]
         x[1] += dx[1]
         remaining = max(0.0, remaining - step)
-    else:
+    if remaining > 1e-7:
         raise RuntimeError("Reference integration exceeded the shader's step guard")
     return (x[0] + r[0] - point[0], x[1] + r[1] - point[1])
 
@@ -98,32 +98,37 @@ def make_stroke(segment_count):
     return segments
 
 
-def render(width, height, segments, alpha, integrator):
+def render(width, height, segments, alpha, integrator, epsilon=EPSILON,
+           return_mask=False):
     scale = 2.0 / min(width, height)
     pixels = []
+    affected = []
     for y in range(height):
         for x in range(width):
             point = [(x + 0.5 - width * 0.5) * scale,
                      (y + 0.5 - height * 0.5) * scale]
+            is_affected = False
             for a, b in reversed(segments):
                 distance = distance_to_segment(point, a, b)
-                if distance < 10.0 * EPSILON:
-                    displacement = rd_segment(point, a, b, EPSILON, alpha, integrator)
-                    mask = 1.0 - smoothstep(9.0 * EPSILON, 10.0 * EPSILON, distance)
+                if distance < 10.0 * epsilon:
+                    is_affected = True
+                    displacement = rd_segment(point, a, b, epsilon, alpha, integrator)
+                    mask = 1.0 - smoothstep(9.0 * epsilon, 10.0 * epsilon, distance)
                     point[0] += mask * displacement[0]
                     point[1] += mask * displacement[1]
             uv = (0.5 + point[0] / (scale * width),
                   0.5 + point[1] / (scale * height))
             pixels.extend(marble(min(1.0, max(0.0, uv[0])),
                                  min(1.0, max(0.0, uv[1]))))
-    return pixels
+            affected.append(is_affected)
+    return (pixels, affected) if return_mask else pixels
 
 
 def image_metrics(candidate, reference):
     if len(candidate) != len(reference) or not reference:
         raise ValueError("Images must have identical nonzero RGB data lengths")
     mse = sum((a - b) ** 2 for a, b in zip(candidate, reference)) / len(reference)
-    psnr = math.inf if mse == 0.0 else 10.0 * math.log10(1.0 / mse)
+    psnr = "infinity" if mse == 0.0 else 10.0 * math.log10(1.0 / mse)
     mean_a = sum(candidate) / len(candidate)
     mean_b = sum(reference) / len(reference)
     variance_a = sum((value - mean_a) ** 2 for value in candidate) / len(candidate)
@@ -134,6 +139,20 @@ def image_metrics(candidate, reference):
     ssim = ((2 * mean_a * mean_b + c1) * (2 * covariance + c2) /
             ((mean_a**2 + mean_b**2 + c1) * (variance_a + variance_b + c2)))
     return {"mse": mse, "psnr_db": psnr, "global_ssim": ssim}
+
+
+def affected_metrics(candidate, reference, mask):
+    if len(candidate) != len(reference) or len(candidate) != len(mask) * 3:
+        raise ValueError("RGB images and affected-pixel mask dimensions must match")
+    selected_candidate = []
+    selected_reference = []
+    for i, selected in enumerate(mask):
+        if selected:
+            selected_candidate.extend(candidate[3 * i:3 * i + 3])
+            selected_reference.extend(reference[3 * i:3 * i + 3])
+    if not selected_candidate:
+        raise ValueError("No pixels were affected by the stroke")
+    return image_metrics(selected_candidate, selected_reference)
 
 
 def read_ppm(path):
@@ -155,21 +174,26 @@ def main():
     parser.add_argument("--width", type=int, default=64)
     parser.add_argument("--height", type=int, default=36)
     parser.add_argument("--segments", type=int, default=8)
+    parser.add_argument("--brush-radius", type=float, default=EPSILON)
     parser.add_argument("--reference-alpha", type=float, default=0.025)
     parser.add_argument("--gpu-capture", help="compare a captured P6 PPM canvas")
     args = parser.parse_args()
-    if min(args.width, args.height, args.segments) <= 0 or args.reference_alpha <= 0.0:
-        parser.error("dimensions, segment count, and reference alpha must be positive")
+    if (min(args.width, args.height, args.segments) <= 0 or
+            not math.isfinite(args.reference_alpha) or args.reference_alpha <= 0.0 or
+            not math.isfinite(args.brush_radius) or not 0.02 <= args.brush_radius <= 0.2):
+        parser.error("dimensions, segment count, and reference alpha must be positive; "
+                     "brush radius must be between 0.02 and 0.2")
 
     stroke = make_stroke(args.segments)
-    reference = render(args.width, args.height, stroke, args.reference_alpha, "midpoint")
-    midpoint = render(args.width, args.height, stroke, ALPHA, "midpoint")
+    reference, affected = render(args.width, args.height, stroke, args.reference_alpha,
+                                 "midpoint", args.brush_radius, return_mask=True)
+    midpoint = render(args.width, args.height, stroke, ALPHA, "midpoint", args.brush_radius)
     results = {
         "settings": {
             "width": args.width,
             "height": args.height,
             "segments": args.segments,
-            "epsilon": EPSILON,
+            "epsilon": args.brush_radius,
             "alpha": ALPHA,
             "reference_alpha": args.reference_alpha,
             "reference": "CPU float64 adaptive midpoint, same kernel and mask",
@@ -177,10 +201,14 @@ def main():
                 "CPU methods use float64; optional GPU metrics use the captured "
                 "RGBA8 canvas converted to RGB"
             ),
+            "affected_region": (
+                "pixels whose CPU reference reverse path enters 10 brush radii of a segment"
+            ),
+            "affected_pixels": sum(affected),
         },
         "adaptive_midpoint": image_metrics(midpoint, reference),
         "adaptive_euler_baseline": image_metrics(
-            render(args.width, args.height, stroke, ALPHA, "euler"), reference
+            render(args.width, args.height, stroke, ALPHA, "euler", args.brush_radius), reference
         ),
     }
     if args.gpu_capture:
@@ -188,6 +216,9 @@ def main():
         if (capture_width, capture_height) != (args.width, args.height):
             parser.error("GPU capture dimensions must match --width and --height")
         results["gpu_capture_vs_reference"] = image_metrics(capture, reference)
+        results["gpu_capture_vs_reference_affected"] = affected_metrics(
+            capture, reference, affected
+        )
         results["gpu_capture_vs_cpu_midpoint"] = image_metrics(capture, midpoint)
     print(json.dumps(results, indent=2, allow_nan=False))
 

@@ -12,6 +12,7 @@ namespace {
 
 constexpr int kInitialWidth = 1280;
 constexpr int kInitialHeight = 720;
+constexpr float kBrushRadiusStep = 0.01F;
 
 // Linear values; the sRGB swapchain format encodes them on write.
 constexpr VkClearColorValue kClearColor = {{0.02F, 0.03F, 0.05F, 1.0F}};
@@ -84,6 +85,7 @@ Application::Application(const ApplicationOptions& options)
     try {
         createFrameResources();
         createRenderFinishedSemaphores();
+        renderer_.setBrushRadius(options_.brushRadius);
         renderer_.seedDemoStroke(options_.demoSegmentCount);
         renderer_.setEulerBaseline(options_.eulerBaseline);
         if (!options_.capturePpm.empty()) {
@@ -102,7 +104,8 @@ Application::Application(const ApplicationOptions& options)
                 context_.deviceName().c_str(), context_.validationEnabled() ? "on" : "off",
                 swapchain_.extent().width, swapchain_.extent().height, canvas.width, canvas.height,
                 swapchain_.imageCount());
-    std::puts("Controls: hold left mouse button to draw a stroke; press R to reset; Esc to quit.");
+    std::puts("Controls: left drag draws; [ and ] change brush size; R resets; Esc quits.");
+    window_.setTitle("FluidBrushCG | Brush size: loading | FPS: -- | GPU compute: --");
 }
 
 Application::~Application() {
@@ -119,15 +122,16 @@ void Application::run() {
         if (window_.isKeyPressed(GLFW_KEY_ESCAPE)) {
             window_.requestClose();
         }
-        updateBrushInput();
         if (drawFrame()) {
             ++presented;
+            ++titleFrameCount_;
+            updateWindowTitle();
             if (options_.maxFrames != 0 && presented >= options_.maxFrames) {
                 break;
             }
         }
     }
-    vkDeviceWaitIdle(context_.device());
+    vkCheck(vkDeviceWaitIdle(context_.device()), "vkDeviceWaitIdle(shutdown)");
     for (FrameResources& frame : frames_) {
         collectProfileFrame(frame);
     }
@@ -197,15 +201,8 @@ void Application::destroyFrameResources() noexcept {
 }
 
 void Application::createProfileResources() {
-    if (options_.profileCsv.empty()) {
-        return;
-    }
-
     VkPhysicalDeviceProperties properties{};
     vkGetPhysicalDeviceProperties(context_.physicalDevice(), &properties);
-    if (properties.limits.timestampComputeAndGraphics != VK_TRUE) {
-        throw std::runtime_error("Selected GPU does not support compute/graphics timestamps");
-    }
     timestampPeriodNanoseconds_ = properties.limits.timestampPeriod;
 
     uint32_t familyCount = 0;
@@ -217,8 +214,12 @@ void Application::createProfileResources() {
         throw std::runtime_error("Selected Vulkan queue family is unavailable for timing");
     }
     timestampValidBits_ = families[context_.queueFamily()].timestampValidBits;
-    if (timestampValidBits_ == 0) {
-        throw std::runtime_error("Selected Vulkan queue does not support timestamp queries");
+    if (properties.limits.timestampComputeAndGraphics != VK_TRUE || timestampValidBits_ == 0) {
+        if (!options_.profileCsv.empty()) {
+            throw std::runtime_error("Selected Vulkan queue does not support GPU timestamps");
+        }
+        std::fprintf(stderr, "GPU timestamp queries are unavailable; GPU time will show N/A.\n");
+        return;
     }
 
     VkQueryPoolCreateInfo queryInfo{};
@@ -228,6 +229,9 @@ void Application::createProfileResources() {
     vkCheck(vkCreateQueryPool(context_.device(), &queryInfo, nullptr, &timestampQueryPool_),
             "vkCreateQueryPool(timestamps)");
 
+    if (options_.profileCsv.empty()) {
+        return;
+    }
     profileStream_.open(options_.profileCsv, std::ios::out | std::ios::trunc);
     if (!profileStream_) {
         throw std::runtime_error("Cannot open profile CSV: " + options_.profileCsv);
@@ -238,13 +242,13 @@ void Application::createProfileResources() {
                    << "# driver_version=" << properties.driverVersion << '\n'
                    << "# timestamp_period_ns=" << timestampPeriodNanoseconds_ << '\n'
                    << "# warmup_frames=" << options_.warmupFrames << '\n'
-                   << "# epsilon=" << BrushRenderer::kBrushEpsilon << '\n'
+                   << "# initial_epsilon=" << options_.brushRadius << '\n'
                    << "# adaptive_alpha=" << BrushRenderer::kAdaptiveStepScale << '\n'
                    << "# localization_gamma=" << BrushRenderer::kLocalizationGamma << '\n'
                    << "# integrator="
                    << (options_.eulerBaseline ? "adaptive_euler_baseline" : "adaptive_midpoint")
                    << '\n'
-                   << "frame,canvas_width,canvas_height,stroke_segments,compute_ms,"
+                   << "frame,canvas_width,canvas_height,stroke_segments,brush_radius,compute_ms,"
                       "graphics_fragment_ms\n";
 }
 
@@ -264,9 +268,12 @@ void Application::collectProfileFrame(FrameResources& frame) {
         timestampDeltaMilliseconds(timestamps[2], timestamps[3], timestampValidBits_,
                                    timestampPeriodNanoseconds_);
 
-    if (frame.frameSerial >= options_.warmupFrames) {
+    titleGpuMilliseconds_ += computeMilliseconds;
+    ++titleGpuSampleCount_;
+    if (!options_.profileCsv.empty() && frame.frameSerial >= options_.warmupFrames) {
         profileStream_ << frame.frameSerial << ',' << frame.canvasExtent.width << ','
                        << frame.canvasExtent.height << ',' << frame.segmentCount << ','
+                       << frame.brushRadius << ','
                        << std::fixed << std::setprecision(6) << computeMilliseconds << ','
                        << graphicsMilliseconds << '\n';
         computeProfileSamples_.push_back(computeMilliseconds);
@@ -276,7 +283,7 @@ void Application::collectProfileFrame(FrameResources& frame) {
 }
 
 void Application::finalizeProfile() {
-    if (timestampQueryPool_ == VK_NULL_HANDLE || profileFinalized_) {
+    if (options_.profileCsv.empty() || timestampQueryPool_ == VK_NULL_HANDLE || profileFinalized_) {
         return;
     }
     profileStream_ << "# measured_frames=" << computeProfileSamples_.size() << '\n';
@@ -312,6 +319,7 @@ void Application::destroyProfileResources() noexcept {
 bool Application::drawFrame() {
     const VkExtent2D framebuffer = window_.framebufferExtent();
     if (framebuffer.width == 0 || framebuffer.height == 0) {
+        wasMouseDown_ = false;
         window_.waitEvents();  // Minimized: sleep until the window changes.
         return false;
     }
@@ -336,6 +344,7 @@ bool Application::drawFrame() {
         vkCheck(acquire, "vkAcquireNextImageKHR");
     }
 
+    updateBrushInput();
     // Reset only after a successful acquire so a skipped frame cannot leave the fence unsignaled.
     vkCheck(vkResetFences(device, 1, &frame.inFlight), "vkResetFences");
     vkCheck(vkResetCommandPool(device, frame.commandPool, 0), "vkResetCommandPool");
@@ -343,6 +352,7 @@ bool Application::drawFrame() {
     frame.frameSerial = submittedFrameCount_;
     frame.queryBase = frameIndex_ * 4;
     frame.segmentCount = renderer_.segmentCount();
+    frame.brushRadius = options_.brushRadius;
     frame.canvasExtent = renderer_.extent();
 
     VkSemaphoreSubmitInfo waitInfo{};
@@ -401,6 +411,20 @@ void Application::updateBrushInput() {
         return;
     }
 
+    const bool smallerKeyDown = window_.isKeyPressed(GLFW_KEY_LEFT_BRACKET);
+    const bool largerKeyDown = window_.isKeyPressed(GLFW_KEY_RIGHT_BRACKET);
+    if (smallerKeyDown && !wasSmallerKeyDown_) {
+        options_.brushRadius = std::max(BrushRenderer::kMinBrushRadius,
+                                        options_.brushRadius - kBrushRadiusStep);
+    }
+    if (largerKeyDown && !wasLargerKeyDown_) {
+        options_.brushRadius = std::min(BrushRenderer::kMaxBrushRadius,
+                                        options_.brushRadius + kBrushRadiusStep);
+    }
+    wasSmallerKeyDown_ = smallerKeyDown;
+    wasLargerKeyDown_ = largerKeyDown;
+    renderer_.setBrushRadius(options_.brushRadius);
+
     const auto [cursorX, cursorY] = window_.cursorPosition();
     const float normalizedX =
         std::clamp(static_cast<float>(cursorX / windowSize.width), 0.0F, 1.0F);
@@ -424,9 +448,35 @@ void Application::updateBrushInput() {
     const bool resetKeyDown = window_.isKeyPressed(GLFW_KEY_R);
     brushInput_.reset = resetKeyDown && !wasResetKeyDown_;
     wasResetKeyDown_ = resetKeyDown;
+    if (!mouseDown || !wasMouseDown_ || brushInput_.strokeActive) {
+        previousCursorX_ = normalizedX;
+        previousCursorY_ = normalizedY;
+    }
     wasMouseDown_ = mouseDown;
-    previousCursorX_ = normalizedX;
-    previousCursorY_ = normalizedY;
+}
+
+void Application::updateWindowTitle() {
+    const auto now = std::chrono::steady_clock::now();
+    const double seconds = std::chrono::duration<double>(now - titleUpdatedAt_).count();
+    if (seconds < 0.5) {
+        return;
+    }
+    char title[256];
+    if (titleGpuSampleCount_ != 0) {
+        std::snprintf(title, sizeof(title),
+                      "FluidBrushCG | Brush %.3f ([ / ]) | %.1f FPS | GPU compute %.3f ms",
+                      options_.brushRadius, titleFrameCount_ / seconds,
+                      titleGpuMilliseconds_ / titleGpuSampleCount_);
+    } else {
+        std::snprintf(title, sizeof(title),
+                      "FluidBrushCG | Brush %.3f ([ / ]) | %.1f FPS | GPU compute N/A",
+                      options_.brushRadius, titleFrameCount_ / seconds);
+    }
+    window_.setTitle(title);
+    titleUpdatedAt_ = now;
+    titleFrameCount_ = 0;
+    titleGpuSampleCount_ = 0;
+    titleGpuMilliseconds_ = 0.0;
 }
 
 void Application::recordCommands(VkCommandBuffer commandBuffer, uint32_t imageIndex) {
@@ -500,7 +550,7 @@ bool Application::recreateSwapchain() {
         return false;
     }
 
-    vkDeviceWaitIdle(context_.device());
+    vkCheck(vkDeviceWaitIdle(context_.device()), "vkDeviceWaitIdle(recreate swapchain)");
     swapchain_.recreate();
     renderer_.resize(initialCanvasExtent(options_, swapchain_.extent()), swapchain_.format());
     // Recreated rather than reused: a failed present can leave a semaphore signaled.

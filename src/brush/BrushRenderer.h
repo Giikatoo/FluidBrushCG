@@ -21,6 +21,8 @@ struct BrushInput {
 class BrushRenderer {
 public:
     static constexpr float kBrushEpsilon = 0.07F;
+    static constexpr float kMinBrushRadius = 0.02F;
+    static constexpr float kMaxBrushRadius = 0.2F;
     static constexpr float kAdaptiveStepScale = 0.1F;
     static constexpr float kLocalizationGamma = 10.0F;
 
@@ -35,6 +37,7 @@ public:
     void recordCapture(VkCommandBuffer commandBuffer);
     void writeCapturePpm(const std::string& path) const;
     void setEulerBaseline(bool enabled) { eulerBaseline_ = enabled; }
+    void setBrushRadius(float radius) { brushRadius_ = radius; }
     VkExtent2D extent() const { return extent_; }
     void seedDemoStroke(uint32_t segmentCount);
     uint32_t segmentCount() const { return static_cast<uint32_t>(strokeSegments_.size()); }
@@ -54,7 +57,7 @@ private:
 
     struct alignas(8) PushConstants {
         float resolution[2];
-        float epsilon;
+        float padding;
         float alpha;
         uint32_t segmentCount;
         uint32_t integratorMode;
@@ -62,6 +65,8 @@ private:
 
     struct alignas(16) StrokeSegment {
         float coordinates[4];
+        float epsilon;
+        float padding[3];
     };
 
     struct StrokeBuffer {
@@ -75,7 +80,7 @@ private:
         void* mapped = nullptr;
     };
     static_assert(sizeof(PushConstants) == 24);
-    static_assert(sizeof(StrokeSegment) == 16);
+    static_assert(sizeof(StrokeSegment) == 32);
 
     void createImageResources(VkExtent2D extent);
     void destroyImageResources() noexcept;
@@ -112,6 +117,7 @@ private:
     VkDeviceSize strokeBufferCapacity_ = 0;
     VkDeviceSize maxStrokeSegments_ = 0;
     bool imageLayoutsInitialized_ = false;
+    float brushRadius_ = kBrushEpsilon;
     bool eulerBaseline_ = false;
     bool captureEnabled_ = false;
     bool hasCaptureData_ = false;

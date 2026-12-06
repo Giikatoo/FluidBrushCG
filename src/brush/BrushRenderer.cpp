@@ -184,6 +184,7 @@ void BrushRenderer::createCaptureBuffer() {
 }
 
 void BrushRenderer::destroyCaptureBuffer() noexcept {
+    hasCaptureData_ = false;
     if (captureBuffer_.mapped != nullptr) {
         vkUnmapMemory(context_.device(), captureBuffer_.memory);
         captureBuffer_.mapped = nullptr;
@@ -297,6 +298,17 @@ void BrushRenderer::writeCapturePpm(const std::string& path) const {
 }
 
 void BrushRenderer::createImageResources(VkExtent2D extent) {
+    VkPhysicalDeviceProperties properties{};
+    vkGetPhysicalDeviceProperties(context_.physicalDevice(), &properties);
+    if (extent.width == 0 || extent.height == 0 ||
+        extent.width > properties.limits.maxImageDimension2D ||
+        extent.height > properties.limits.maxImageDimension2D ||
+        (static_cast<uint64_t>(extent.width) + 7) / 8 >
+            properties.limits.maxComputeWorkGroupCount[0] ||
+        (static_cast<uint64_t>(extent.height) + 7) / 8 >
+            properties.limits.maxComputeWorkGroupCount[1]) {
+        throw std::runtime_error("Canvas resolution exceeds this GPU's image or dispatch limits");
+    }
     extent_ = extent;
     for (ImageResource& resource : images_) {
         VkImageCreateInfo imageInfo{};
@@ -445,7 +457,7 @@ void BrushRenderer::seedDemoStroke(uint32_t segmentCount) {
         const float x1 = -0.75F + 1.5F * t1;
         const float y0 = 0.25F * std::sin(2.0F * kPi * t0);
         const float y1 = 0.25F * std::sin(2.0F * kPi * t1);
-        strokeSegments_.push_back({{x0, y0, x1, y1}});
+        strokeSegments_.push_back({{x0, y0, x1, y1}, brushRadius_, {0.0F, 0.0F, 0.0F}});
     }
 }
 
@@ -726,12 +738,26 @@ void BrushRenderer::compute(VkCommandBuffer commandBuffer, const BrushInput& inp
             (input.fromY - 0.5F * static_cast<float>(extent_.height)) * scale,
             (input.toX - 0.5F * static_cast<float>(extent_.width)) * scale,
             (input.toY - 0.5F * static_cast<float>(extent_.height)) * scale,
-        }};
+        }, brushRadius_, {0.0F, 0.0F, 0.0F}};
         const float dx = segment.coordinates[2] - segment.coordinates[0];
         const float dy = segment.coordinates[3] - segment.coordinates[1];
         if (dx * dx + dy * dy > 1e-10F) {
-            ensureStrokeBufferCapacity(strokeSegments_.size() + 1);
-            strokeSegments_.push_back(segment);
+            // Bound each segment so the shader's minimum integration step can
+            // cover it well before the 1024-iteration safety guard.
+            const float maxLength = 512.0F * kAdaptiveStepScale * brushRadius_;
+            const auto pieces = static_cast<uint32_t>(std::ceil(std::sqrt(dx * dx + dy * dy) /
+                                                                maxLength));
+            ensureStrokeBufferCapacity(strokeSegments_.size() + pieces);
+            for (uint32_t i = 0; i < pieces; ++i) {
+                const float t0 = static_cast<float>(i) / static_cast<float>(pieces);
+                const float t1 = static_cast<float>(i + 1) / static_cast<float>(pieces);
+                strokeSegments_.push_back({{
+                    segment.coordinates[0] + dx * t0,
+                    segment.coordinates[1] + dy * t0,
+                    segment.coordinates[0] + dx * t1,
+                    segment.coordinates[1] + dy * t1,
+                }, brushRadius_, {0.0F, 0.0F, 0.0F}});
+            }
         }
     }
     uploadStrokeSegments(frameSlot);
@@ -766,7 +792,7 @@ void BrushRenderer::compute(VkCommandBuffer commandBuffer, const BrushInput& inp
 
     PushConstants constants{{static_cast<float>(extent_.width),
                              static_cast<float>(extent_.height)},
-                            BrushRenderer::kBrushEpsilon,
+                            0.0F,
                             BrushRenderer::kAdaptiveStepScale,
                             static_cast<uint32_t>(strokeSegments_.size()),
                             eulerBaseline_ ? 1U : 0U};

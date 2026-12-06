@@ -4,13 +4,18 @@ layout(local_size_x = 8, local_size_y = 8) in;
 
 layout(rgba8, set = 0, binding = 0) uniform writeonly image2D destinationImage;
 
+struct StrokeSegment {
+    vec4 coordinates;
+    float epsilon;
+};
+
 layout(std430, set = 0, binding = 1) readonly buffer StrokeBuffer {
-    vec4 segments[];
+    StrokeSegment segments[];
 } strokeBuffer;
 
 layout(push_constant) uniform Parameters {
     vec2 resolution;
-    float epsilon;
+    float padding;
     float alpha;
     uint segmentCount;
     uint integratorMode;
@@ -29,19 +34,19 @@ vec4 marble(vec2 uv) {
     return vec4(color, 1.0);
 }
 
-vec2 bodyKernelProduct(vec2 r, vec2 dx) {
+vec2 bodyKernelProduct(vec2 r, vec2 dx, float epsilon) {
     float rSquared = dot(r, r);
     float radius = sqrt(rSquared);
-    float regularizedRadius = sqrt(rSquared + parameters.epsilon * parameters.epsilon);
+    float regularizedRadius = sqrt(rSquared + epsilon * epsilon);
     float regularizedRadiusCubed = regularizedRadius * regularizedRadius * regularizedRadius;
-    float a = 1.0 - radius * (rSquared + 2.0 * parameters.epsilon * parameters.epsilon) /
+    float a = 1.0 - radius * (rSquared + 2.0 * epsilon * epsilon) /
                         regularizedRadiusCubed;
-    float b = parameters.epsilon * parameters.epsilon /
-              (max(radius, parameters.epsilon * 1e-6) * regularizedRadiusCubed);
+    float b = epsilon * epsilon /
+              (max(radius, epsilon * 1e-6) * regularizedRadiusCubed);
     return (a - 1.0) * dx + b * r * dot(r, dx);
 }
 
-vec2 rdSegment(vec2 p0, vec2 a, vec2 b) {
+vec2 rdSegment(vec2 p0, vec2 a, vec2 b, float epsilon) {
     vec2 x = b;
     vec2 r = p0 - x;
     vec2 reverseDirection = a - b;
@@ -53,14 +58,14 @@ vec2 rdSegment(vec2 p0, vec2 a, vec2 b) {
 
     for (int step = 0; step < 1024 && remainingLength > 1e-7; ++step) {
         float deltaLength = min(remainingLength,
-                                parameters.alpha * max(parameters.epsilon, length(r)));
+                                parameters.alpha * max(epsilon, length(r)));
         vec2 deltaX = deltaLength * reverseDirection;
         vec2 deltaR;
         if (parameters.integratorMode == 0) {
-            vec2 midpointR = r + 0.5 * bodyKernelProduct(r, deltaX);
-            deltaR = bodyKernelProduct(midpointR, deltaX);
+            vec2 midpointR = r + 0.5 * bodyKernelProduct(r, deltaX, epsilon);
+            deltaR = bodyKernelProduct(midpointR, deltaX, epsilon);
         } else {
-            deltaR = bodyKernelProduct(r, deltaX);
+            deltaR = bodyKernelProduct(r, deltaX, epsilon);
         }
         r += deltaR;
         x += deltaX;
@@ -85,15 +90,14 @@ void main() {
 
     float domainScale = 2.0 / min(parameters.resolution.x, parameters.resolution.y);
     vec2 p = (vec2(pixel) + 0.5 - 0.5 * parameters.resolution) * domainScale;
-    float maximumInfluenceDistance = 10.0 * parameters.epsilon;
-
     for (int i = int(parameters.segmentCount) - 1; i >= 0; --i) {
-        vec4 segment = strokeBuffer.segments[i];
-        vec2 a = segment.xy;
-        vec2 b = segment.zw;
+        StrokeSegment segment = strokeBuffer.segments[i];
+        vec2 a = segment.coordinates.xy;
+        vec2 b = segment.coordinates.zw;
+        float maximumInfluenceDistance = 10.0 * segment.epsilon;
         float distance = distanceToSegment(p, a, b);
         if (distance < maximumInfluenceDistance) {
-            vec2 displacement = rdSegment(p, a, b);
+            vec2 displacement = rdSegment(p, a, b, segment.epsilon);
             float mask = 1.0 - smoothstep(0.9 * maximumInfluenceDistance,
                                           maximumInfluenceDistance, distance);
             p += mask * displacement;

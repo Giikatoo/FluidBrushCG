@@ -6,6 +6,7 @@
 #include "vulkan/VulkanContext.h"
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <fstream>
 #include <string>
@@ -18,6 +19,7 @@ struct ApplicationOptions {
     uint32_t canvasHeight = 0;
     uint32_t demoSegmentCount = 0;
     uint32_t warmupFrames = 30;
+    float brushRadius = BrushRenderer::kBrushEpsilon;
     bool validation = false;
     bool eulerBaseline = false;
     std::string profileCsv;
@@ -48,6 +50,7 @@ private:
         uint64_t frameSerial = 0;
         uint32_t queryBase = 0;
         uint32_t segmentCount = 0;
+        float brushRadius = 0.0F;
         VkExtent2D canvasExtent{};
     };
 
@@ -63,6 +66,7 @@ private:
     // Returns false when nothing was presented (minimized window or stale swapchain).
     bool drawFrame();
     void updateBrushInput();
+    void updateWindowTitle();
     void recordCommands(VkCommandBuffer commandBuffer, uint32_t imageIndex);
     bool recreateSwapchain();
 
@@ -84,10 +88,16 @@ private:
     std::vector<double> graphicsProfileSamples_;
     uint64_t submittedFrameCount_ = 0;
     bool profileFinalized_ = false;
+    std::chrono::steady_clock::time_point titleUpdatedAt_ = std::chrono::steady_clock::now();
+    uint32_t titleFrameCount_ = 0;
+    uint32_t titleGpuSampleCount_ = 0;
+    double titleGpuMilliseconds_ = 0.0;
     uint32_t frameIndex_ = 0;
     BrushInput brushInput_{};
     float previousCursorX_ = 0.0F;
     float previousCursorY_ = 0.0F;
     bool wasMouseDown_ = false;
     bool wasResetKeyDown_ = false;
+    bool wasSmallerKeyDown_ = false;
+    bool wasLargerKeyDown_ = false;
 };

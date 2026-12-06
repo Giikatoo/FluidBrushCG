@@ -1,6 +1,6 @@
 import unittest
 
-from tools.quality_evaluation import image_metrics, make_stroke, render
+from tools.quality_evaluation import affected_metrics, image_metrics, make_stroke, render
 
 
 class QualityEvaluationTests(unittest.TestCase):
@@ -14,6 +14,25 @@ class QualityEvaluationTests(unittest.TestCase):
         midpoint_mse = image_metrics(midpoint, reference)["mse"]
         euler_mse = image_metrics(euler, reference)["mse"]
         self.assertLess(midpoint_mse, euler_mse)
+
+    def test_affected_metrics_only_uses_selected_pixels(self):
+        metrics = affected_metrics([0.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+                                   [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+                                   [True, False])
+        self.assertEqual(metrics["mse"], 1.0)
+        with self.assertRaises(ValueError):
+            affected_metrics([0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [False])
+
+    def test_identical_image_has_json_safe_infinite_psnr(self):
+        self.assertEqual(image_metrics([0.5], [0.5])["psnr_db"], "infinity")
+
+    def test_radius_changes_brush_but_not_unstroked_texture(self):
+        stroke = make_stroke(4)
+        default = render(16, 9, stroke, 0.1, "midpoint", 0.07)
+        wider = render(16, 9, stroke, 0.1, "midpoint", 0.12)
+        self.assertNotEqual(default, wider)
+        self.assertEqual(render(16, 9, [], 0.1, "midpoint", 0.07),
+                         render(16, 9, [], 0.1, "midpoint", 0.12))
 
 
 if __name__ == "__main__":

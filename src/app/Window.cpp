@@ -48,6 +48,8 @@ void Window::pollEvents() const { glfwPollEvents(); }
 
 void Window::waitEvents() const { glfwWaitEvents(); }
 
+void Window::setTitle(const char* title) const { glfwSetWindowTitle(window_, title); }
+
 bool Window::isKeyPressed(int key) const { return glfwGetKey(window_, key) == GLFW_PRESS; }
 
 bool Window::isMouseButtonPressed(int button) const {

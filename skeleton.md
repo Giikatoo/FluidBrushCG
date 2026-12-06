@@ -61,16 +61,18 @@ segment.
 
 ### Project-Specific Choices and Safeguards
 
-- The canvas domain has height 2; pixel coordinates are mapped with
+- The canvas domain has shorter side 2; pixel coordinates are mapped with
   `2/min(width,height)` so the brush remains circular if the window is not
-  square. The current brush radius is `e=0.07`.
+  square. The default brush radius is `e=0.07`, adjustable at startup with
+  `--brush-radius` in the range 0.02 to 0.2.
 - A maximum influence distance of `gamma*e` with `gamma=10` is used. Distant
   segments are skipped; a smooth fade in the final 10% of the radius avoids a
   hard discontinuity. This is a practical localization approximation, not an
   exact consequence of equations 26-34.
 - The shader uses a 1024-iteration guard per segment. The analytic `B` term is
   evaluated with a small denominator floor at `|r|=0`; its `r r^T` product
-  has a zero limiting contribution there.
+  has a zero limiting contribution there. Long interactive mouse movements are
+  split into segments so their minimum integration step fits within the guard.
 - The stroke SSBO grows geometrically as needed. Its actual upper bound is the
   selected GPU's `maxStorageBufferRange` and available host/GPU memory, not a
   project-imposed segment count.
@@ -107,14 +109,8 @@ cmake --build out/build
 .\out\build\FluidBrushCG.exe --validation
 ```
 
-## Not Yet in the Implementation
+## Scope
 
-- Progressive Roberts R2 jitter and temporal accumulation (§6.1).
-- Infinite `rdLine`, affine brushes, and paper example patterns.
-- The custom Newton/elliptic solver explored in the supplement.
-
-Consequently, do not claim a numeric “90% reproduction.” The finite-stroke
-kernel, adaptive integration, reverse composition, GPU timing, two workload
-ablations, and GPU-vs-CPU image comparison are implemented. The progressive
-methods and broader brush families remain outside the current subset. Measured
-values and exact settings are recorded in `current.md`.
+This application uses one finite-stroke brush, not the paper's complete
+progressive rendering system, other brush families, or supplemental solvers.
+Measured values and limitations are recorded in `current.md`.
