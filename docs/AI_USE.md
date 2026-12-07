@@ -1,9 +1,5 @@
 # AI-use Log
 
-This file discloses how AI assistance was used in FluidBrushCG, as required by
-the 2110479 term-project brief. The project owner is responsible for every
-claim and every line of code in this repository.
-
 ## Tool
 
 GitHub Copilot (an AI assistant running in VS Code), used interactively through
@@ -18,14 +14,13 @@ code or text unless listed here.
 | Shaders (`shaders/`) | Drafted the marble field, image sampling, and reverse-drift stroke composition | Checking the equations against the Mixwell paper and the CPU reference |
 | Quality tool (`tools/`) | Drafted the CPU reference evaluator, PSNR and global SSIM computation | Deciding the metrics and affected-region rules |
 | Tests (`tests/`) | Drafted the GPU regression test and Python tests | Running them on the target machine |
-| Documentation (`README.md`, `docs/`, report, video script) | Drafted and edited text, the calculation walkthrough, and the rubric checklist | Verifying every number against `evaluation/` data |
+| Documentation (`README.md`, `docs/`, report) | Drafted and edited text, the calculation walkthrough, and the rubric checklist | Verifying every number against `evaluation/` data |
 | Experiments (`evaluation/`) | Helped script runs, collect CSV/log output, and summarize them | Running on the hardware, deciding what was kept or rejected |
 
 ## Requests by the project owner that shaped the work
 
 - Dynamic Mixwell-style stroke history and a closer match to Mixwell's equations.
 - Importing an arbitrary image as the starting canvas before launch.
-- Brush-size step of 0.05 instead of 0.01.
 - Removing features that went beyond the project's scope.
 - Profiling, quality evaluation, report, and video script for the rubric.
 
@@ -60,5 +55,3 @@ code or text unless listed here.
 - The method is inspired by the Mixwell paper (SIGGRAPH 2026); the project
   implements a subset and does not claim to reproduce the full system.
 - Use only images you have the right to use with this tool.
-
-Update this log whenever AI is used for a significant change.
