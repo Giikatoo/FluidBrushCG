@@ -10,15 +10,16 @@ to reproduce the complete research system.
 
 ## Project materials
 
-- [Thai user guide and calculation walkthrough](manual.md)
+- [Thai user guide and calculation walkthrough](docs/manual.md)
 - [Experiments and evidence](evaluation/2026-12-06/results.md)
-- [Rubric and submission checklist](rubric-3-5.md)
+- [Rubric and submission checklist](docs/rubric-3-5.md)
 - [Technical report (PDF)](evaluation/2026-12-06/technical-report.pdf) and
   [LaTeX source](evaluation/2026-12-06/technical-report.tex)
-- [Video script and recording guide](video-script.txt)
+- [Video script and recording guide](docs/video-script.txt)
 - [Project instructions](AGENT.md)
-- [Computer Graphics term project brief](<2110479 Computer Graphics — Term Project Template 2026 (1).pdf>)
-- [Vulkan and Mixwell implementation notes](skeleton.md)
+- [AI-use log](AI_USE.md)
+- [Computer Graphics term project brief](<docs/2110479 Computer Graphics — Term Project Template 2026 (1).pdf>)
+- [Vulkan and Mixwell implementation notes](docs/skeleton.md)
 
 ## Build and run
 
@@ -95,12 +96,9 @@ python tools\quality_evaluation.py --width 64 --height 36 --segments 8 `
 The evaluator reports both whole-image and affected-region metrics when given
 a capture. Use the same `--brush-radius` in both programs if it is changed.
 Without `--gpu-capture`, the quality comparison is CPU-only. See
-[manual.md](manual.md) for a Thai user guide, measured results, and limitations,
+[manual.md](docs/manual.md) for a Thai user guide, measured results, and limitations,
 [experiment results](evaluation/2026-12-06/results.md) for profiling and evaluation, and
-[skeleton.md](skeleton.md) for the equations and GPU pipeline details.
-The report includes author information but retains an obsolete sentence asking
-for placeholder author details to be replaced. Review and correct the report
-source, rebuild the PDF, and inspect its layout before submission.
+[skeleton.md](docs/skeleton.md) for the equations and GPU pipeline details.
 
 ## Scope and credits
 

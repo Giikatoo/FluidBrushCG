@@ -16,11 +16,11 @@ source of truth; do not assume it is empty or replace work without review.
 
 ## Application Guide and Status
 
-Maintain `manual.md` as an accessible, up-to-date Thai guide explaining the
+Maintain `docs\manual.md` as an accessible, up-to-date Thai guide explaining the
 application, its features, controls, pipeline, and calculation. Keep its
 verification, known limitations, and remaining work accurate after substantive
 changes. Experiment evidence and submission limitations are recorded in
-`evaluation\2026-12-06\results.md` and `rubric-3-5.md`.
+`evaluation\2026-12-06\results.md` and `docs\rubric-3-5.md`.
 
 ## 2. Goal and Scope
 

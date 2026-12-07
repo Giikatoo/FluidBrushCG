@@ -4,7 +4,7 @@
 หน้า 4–6 เกณฑ์สามข้อนี้รวม **55 จาก 100 คะแนน** เอกสารนี้อธิบายเกณฑ์
 และเสนอวิธีเตรียมหลักฐานสำหรับโปรเจกต์ ไม่ใช่การรับรองคะแนนหรือผลทดลองใหม่
 ดูรายละเอียดการใช้งานใน [manual.md](manual.md) และผลทดลองล่าสุดใน
-[results.md](evaluation/2026-12-06/results.md)
+[results.md](../evaluation/2026-12-06/results.md)
 
 ## Profile คืออะไร
 
@@ -68,7 +68,7 @@ pipeline และ synchronization ถูกต้อง ไม่มี validat
 - เตรียม RenderDoc capture เพื่อชี้ pass และ resource ที่เกิดขึ้นจริง
 
 **สถานะ:** มี pipeline diagram, validation log และการยืนยัน synchronization
-validation ด้วย probe ใน [results.md](evaluation/2026-12-06/results.md)
+validation ด้วย probe ใน [results.md](../evaluation/2026-12-06/results.md)
 แต่ผลเฉพาะชุดทดสอบไม่ได้พิสูจน์ว่าทุกกรณีถูกต้อง มี RenderDoc capture
 ที่ replay ได้จากสำเนา build ที่เพิ่มคำสั่ง trigger เท่านั้น
 
@@ -81,7 +81,7 @@ validation ด้วย probe ใน [results.md](evaluation/2026-12-06/results.
 
 ### สิ่งที่แอปวัดได้ตอนนี้
 
-คำสั่งตัวอย่างหลัง build ตาม [README.md](README.md):
+คำสั่งตัวอย่างหลัง build ตาม [README.md](../README.md):
 
 ```powershell
 .\out\build\FluidBrushCG.exe --frames 230 --resolution 1920x1080 `
@@ -119,7 +119,7 @@ present ไม่จำเป็นต้องเท่ากับอัตร
    โดยไม่รายงาน
 
 **สถานะ:** มี profile แบบ immediate และทดลองแก้ shader สี่แนวทางใน
-[results.md](evaluation/2026-12-06/results.md) แต่ยังไม่พบ speedup ที่
+[results.md](../evaluation/2026-12-06/results.md) แต่ยังไม่พบ speedup ที่
 น่าเชื่อถือและคืน shader เดิม การเทียบ midpoint กับ Euler เป็น **คนละวิธี**
 ไม่ใช่หลักฐานว่า optimize วิธีเดียวกันแล้วเร็วขึ้น
 
@@ -150,7 +150,7 @@ present ไม่จำเป็นต้องเท่ากับอัตร
 
 ### วิธีทดลองที่เสนอ
 
-1. เก็บภาพ GPU และเทียบ reference ด้วยคำสั่งใน [README.md](README.md)
+1. เก็บภาพ GPU และเทียบ reference ด้วยคำสั่งใน [README.md](../README.md)
    โดยใช้ resolution, จำนวน segments และ radius ตรงกัน รายงานทั้งภาพและ
    บริเวณที่ได้รับผล พร้อมจำนวนพิกเซลในบริเวณนั้น เครื่องมือปัจจุบัน
    รองรับเฉพาะ procedural source ไม่ใช่ภาพนำเข้า
@@ -160,7 +160,7 @@ present ไม่จำเป็นต้องเท่ากับอัตร
 3. ทดลองอย่างน้อยสองตัวแปรแยกกัน เช่น **ความละเอียด** 1280×720,
    1920×1080, 3840×2160 โดยรักษาอัตราส่วนและพิกัดเส้นทางเดิม กับ
    **   radius** 0.07, 0.12, 0.17 โดยตรึงความละเอียดและเส้นทาง ตัวอย่างชุดนี้
-   มีผลวัดแล้วใน [results.md](evaluation/2026-12-06/results.md); หากทำซ้ำ
+   มีผลวัดแล้วใน [results.md](../evaluation/2026-12-06/results.md); หากทำซ้ำ
    ต้องตรวจความละเอียดที่ GPU ของเครื่องนั้นรองรับ
 4. บันทึก median/IQR ของ GPU time, metric คุณภาพที่คำนวณได้จริง, ภาพ
    เปรียบเทียบและเงื่อนไขทุกชุด สำหรับความละเอียดต่างกันต้องเปรียบเทียบ
@@ -172,7 +172,7 @@ present ไม่จำเป็นต้องเท่ากับอัตร
 brush จึงควรเก็บผล 4K หากเครื่องรองรับ และกำหนดวิธีวัดความคมที่ทำซ้ำได้
 พร้อมภาพตัวอย่างแยกจาก PSNR หากยังไม่ได้วัดให้ระบุว่ายังไม่มีผล
 
-**สถานะ:** [results.md](evaluation/2026-12-06/results.md) มีตาราง
+**สถานะ:** [results.md](../evaluation/2026-12-06/results.md) มีตาราง
 ความละเอียดและ radius, GPU PSNR และกรณี workload หนักเกิน 16.67 ms
 แต่คุณภาพยังวัดที่ 64×36 ไม่ใช่ 1080p/4K และยังไม่มี metric ความคม
 reference มีข้อจำกัดดังกล่าว ควรตรวจนิยาม ablation กับผู้สอนด้วย

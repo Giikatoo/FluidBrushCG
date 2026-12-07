@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
 PROJECT_BRIEF = (
-    ROOT / "2110479 Computer Graphics — Term Project Template 2026 (1).pdf"
+    ROOT / "docs" / "2110479 Computer Graphics — Term Project Template 2026 (1).pdf"
 )
 
 

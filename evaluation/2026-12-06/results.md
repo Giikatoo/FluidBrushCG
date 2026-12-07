@@ -1,8 +1,8 @@
 # ผลทดลอง FluidBrushCG — 6 ธันวาคม 2026
 
-เอกสารนี้เป็นหลักฐานสำหรับ [rubric ข้อ 3–5](../../rubric-3-5.md) ตัวเลข
+เอกสารนี้เป็นหลักฐานสำหรับ [rubric ข้อ 3–5](../../docs/rubric-3-5.md) ตัวเลข
 ทั้งหมดเป็นผลจากเครื่องและ workload ด้านล่าง ไม่ใช่การรับประกันคะแนน
-ข้อมูลดิบอยู่ในโฟลเดอร์เดียวกัน ส่วนคู่มือแอปอยู่ใน [manual.md](../../manual.md)
+ข้อมูลดิบอยู่ในโฟลเดอร์เดียวกัน ส่วนคู่มือแอปอยู่ใน [manual.md](../../docs/manual.md)
 มีร่างรายงาน [PDF 4 หน้า](technical-report.pdf) และ
 [LaTeX source](technical-report.tex) คอมไพล์ด้วย Tectonic 0.17.0 หลังเติม
 ข้อมูลผู้เขียนแล้ว แต่ในเนื้อหารายงานยังมีประโยคเก่าให้แทนข้อมูล
@@ -183,7 +183,7 @@ fragment ที่เกี่ยวข้อง ภาพอยู่ใน lay
 color attachment output ก่อนใช้ swapchain image และ render-finished semaphore
 ผูกกับ swapchain image ไม่ใช่ frame slot เพื่อไม่ใช้ซ้ำขณะ present ยังถืออยู่
 ฟังก์ชัน resize รอ GPU ก่อนสร้าง resource ใหม่ การบันทึกภาพใช้ transfer
-barrier และ readback ดูรายละเอียดใน [skeleton.md](../../skeleton.md)
+barrier และ readback ดูรายละเอียดใน [skeleton.md](../../docs/skeleton.md)
 
 ตั้ง [vk_layer_settings.txt](vk_layer_settings.txt) ให้
 `khronos_validation.validate_sync = true` แล้วรัน

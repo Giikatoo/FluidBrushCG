@@ -3,7 +3,7 @@
 This document records the current implementation and the subset of
 *Mixwell: Sharp 2D Fluid Brushes for Progressive Physics-Based Mixing* used
 by the project. Paper equation numbers below refer to the local
-[paper](mixwell-2026-paper.pdf); the supplemental solver and full paper pipeline are
+[paper((mixwell-2026-paper.pdf); the supplemental solver and full paper pipeline are
 not reproduced.
 
 ## What the Application Does
@@ -13,7 +13,7 @@ not reproduced.
 - Evaluates a deterministic procedural marble field or samples an imported
   image in a compute shader.
 - Records left-mouse strokes as finite line segments. `R` clears the stroke
-  history, `[` and `]` adjust the size, `Esc` exits, and `--frames N` runs a
+  history, `[` and `(` adjust the size, `Esc` exits, and `--frames N` runs a
   bounded smoke test. Each segment stores its own brush radius.
   `--demo-segments N` injects a deterministic sinusoidal stroke.
 - For each output pixel, composes the stroke RDFs in reverse order, then
@@ -66,7 +66,7 @@ segment.
 - The canvas domain has shorter side 2; pixel coordinates are mapped with
   `2/min(width,height)` so the brush remains circular if the window is not
   square. The default brush radius is `e=0.07`, adjustable at startup with
-  `--brush-radius` in the range 0.02 to 0.22. Each `[` or `]` press adjusts
+  `--brush-radius` in the range 0.02 to 0.22. Each `[` or `(` press adjusts
   the radius by 0.05, clamped to that range.
 - `--image FILE` decodes an image to RGBA8 and uploads it once to an sRGB
   sampled image. The compute shader samples it in linear space at the reverse
@@ -126,5 +126,5 @@ cmake --build out/build
 This application uses one finite-stroke brush, not the paper's complete
 progressive rendering system, other brush families, or supplemental solvers.
 An accessible calculation walkthrough, measured values and limitations are in
-[manual.md](manual.md); detailed evidence is in
-[results.md](evaluation/2026-12-06/results.md).
+[manual.md((manual.md); detailed evidence is in
+[results.md((evaluation/2026-12-06/results.md).
