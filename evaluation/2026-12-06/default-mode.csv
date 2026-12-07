@@ -1,0 +1,23 @@
+# gpu=NVIDIA GeForce RTX 4060 Laptop GPU
+# vendor_id=4318
+# device_id=10400
+# driver_version=2560016384
+# present_mode=fifo
+# validation=on
+# timestamp_period_ns=1
+# warmup_frames=1
+# initial_epsilon=0.07
+# adaptive_alpha=0.1
+# localization_gamma=10
+# integrator=adaptive_midpoint
+frame,canvas_width,canvas_height,stroke_segments,brush_radius,compute_ms,graphics_fragment_ms
+1,64,36,0,0.07,0.003520,0.009216
+2,64,36,0,0.070000,0.003552,0.008192
+3,64,36,0,0.070000,0.003840,0.008192
+4,64,36,0,0.070000,0.004032,0.009216
+5,64,36,0,0.070000,0.003264,0.009216
+# measured_frames=5
+# compute_median_ms=0.003552
+# compute_iqr_ms=0.000320
+# graphics_fragment_median_ms=0.009216
+# graphics_fragment_iqr_ms=0.001024

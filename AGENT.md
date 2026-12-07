@@ -3,7 +3,7 @@
 ## 1. Project Overview
 
 - **Project:** Resolution-Independent Marble Fluid Brush on Vulkan GPU
-- **Application:** Interactive 2D fluid brush for a procedural marble texture
+- **Application:** Interactive 2D fluid brush for procedural marble or an imported image
 - **Language/API/shaders:** C++, Vulkan 1.3+, GLSL compiled to SPIR-V
 - **Schedule:** Individual five-week computer-graphics term project
 - **Research anchor:** *Mixwell: Sharp 2D Fluid Brushes for Progressive
@@ -16,9 +16,11 @@ source of truth; do not assume it is empty or replace work without review.
 
 ## Application Guide and Status
 
-Maintain `current.md` as an accessible, up-to-date Thai guide explaining the
-application, its features, controls, and how it works. Keep its verification,
-known limitations, and remaining work accurate after substantive changes.
+Maintain `manual.md` as an accessible, up-to-date Thai guide explaining the
+application, its features, controls, pipeline, and calculation. Keep its
+verification, known limitations, and remaining work accurate after substantive
+changes. Experiment evidence and submission limitations are recorded in
+`evaluation\2026-12-06\results.md` and `rubric-3-5.md`.
 
 ## 2. Goal and Scope
 

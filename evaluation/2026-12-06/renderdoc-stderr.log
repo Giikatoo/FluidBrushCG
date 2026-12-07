@@ -1,0 +1,4 @@
+[vulkan warning] Found pre_instance_functions section in explicit layer from "C:\Users\Admin\.copilot\session-state\287b0ada-ae86-4d5e-93d5-ac866de156c7\files\renderdoc-1.47\RenderDoc_1.47_64\renderdoc.json". This section is only valid in implicit layers. The section will be ignored
+[vulkan warning] env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_RENDERDOC_Capture"
+[vulkan warning] env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_RENDERDOC_Capture"
+'C:\Users\Admin\Desktop\Uni\y3-1\Com graph\FluidBrushCG\out\brush-milestone\FluidBrushCG.exe' finished executing.

@@ -10,27 +10,38 @@ to reproduce the complete research system.
 
 ## Project materials
 
+- [Thai user guide and calculation walkthrough](manual.md)
+- [Experiments and evidence](evaluation/2026-12-06/results.md)
+- [Rubric and submission checklist](rubric-3-5.md)
+- [Technical report (PDF)](evaluation/2026-12-06/technical-report.pdf) and
+  [LaTeX source](evaluation/2026-12-06/technical-report.tex)
+- [Video script and recording guide](video-script.txt)
 - [Project instructions](AGENT.md)
 - [Computer Graphics term project brief](<2110479 Computer Graphics — Term Project Template 2026 (1).pdf>)
 - [Vulkan and Mixwell implementation notes](skeleton.md)
 
 ## Build and run
 
-Requirements: CMake 3.24+, the Vulkan SDK 1.3+ (including `glslc`), a C++20
-compiler, and Git (GLFW and stb are fetched at configure time). CMake compiles the
-GLSL shaders to SPIR-V during the build.
+The following Windows PowerShell example uses CMake 3.24+, Ninja, the Vulkan
+SDK 1.3+ (including `glslc`), a C++20 compiler, and Git. CMake fetches GLFW and
+stb at configure time and compiles the GLSL shaders to SPIR-V during the build.
+For MSVC, run it from a Developer PowerShell with the compiler environment set.
+Use a new build directory if an existing one uses a different generator.
 
 ```powershell
-cmake -S . -B out/build -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B out/build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build out/build
 .\out\build\FluidBrushCG.exe
 ```
 
 Options include `--validation`, `--frames N`, `--resolution WxH`,
 `--brush-radius N`, `--demo-segments N`, `--integrator midpoint|euler`,
-`--profile FILE.csv --warmup N`, `--capture FILE.ppm`, and `--image FILE`. The default
-integrator is adaptive midpoint; `euler` is a same-step-controller first-order
-baseline. Profiling records GPU compute and fragment-stage timestamps, along
+`--profile FILE.csv --warmup N`, `--capture FILE.ppm`, `--image FILE`, and
+`--no-vsync`. The latter requests immediate presentation for profiling and
+fails if the surface does not support it; it may cause tearing. The default
+remains FIFO (VSync). The default integrator is adaptive midpoint; `euler` is
+a same-step-controller first-order baseline. Profiling records GPU compute and
+fragment-stage timestamps, along
 with device, canvas size, and segment count. Hold the left mouse button and
 drag to draw; tap `[` or `]` to decrease or increase the brush radius, press
 `R` to reset and `Esc` to quit. The window title shows the current brush
@@ -70,9 +81,9 @@ the window's sRGB-encoded display image.
 ```
 
 The quality evaluator compares adaptive midpoint and Euler against a
-smaller-step CPU reference using the same procedural field. Add `--capture` to
-the app command and `--gpu-capture` to compare actual GPU output:
-This evaluator supports the procedural source only, not imported images.
+smaller-step CPU reference using the same procedural field. It supports the
+procedural source only, not imported images. Add `--capture` to the app
+command and `--gpu-capture` to compare actual GPU output:
 
 ```powershell
 .\out\build\FluidBrushCG.exe --frames 2 --resolution 64x36 `
@@ -84,8 +95,12 @@ python tools\quality_evaluation.py --width 64 --height 36 --segments 8 `
 The evaluator reports both whole-image and affected-region metrics when given
 a capture. Use the same `--brush-radius` in both programs if it is changed.
 Without `--gpu-capture`, the quality comparison is CPU-only. See
-[current.md](current.md) for a Thai user guide, measured results, and limitations, and
+[manual.md](manual.md) for a Thai user guide, measured results, and limitations,
+[experiment results](evaluation/2026-12-06/results.md) for profiling and evaluation, and
 [skeleton.md](skeleton.md) for the equations and GPU pipeline details.
+The report includes author information but retains an obsolete sentence asking
+for placeholder author details to be replaced. Review and correct the report
+source, rebuild the PDF, and inspect its layout before submission.
 
 ## Scope and credits
 
@@ -96,6 +111,12 @@ GLFW is fetched by CMake and is distributed under its zlib/libpng license;
 stb_image is fetched from stb and is available under the MIT license or public
 domain. Vulkan and the SDK are supplied separately. AI assistance was used for code,
 documentation, and debugging; the project owner must review the results.
+
+The current compute pass recomputes the full canvas every frame, even when
+the input has not changed; its work increases with canvas size and stroke
+history. Four tested shader changes did not establish a reliable speedup.
+The results include validation and quality comparisons for specific test
+cases, not proof of correctness or performance for all inputs.
 
 ## Quality checks
 

@@ -1,0 +1,366 @@
+\documentclass[sigconf,nonacm]{acmart}
+\settopmatter{printacmref=false}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\pagestyle{plain}
+\emergencystretch=2em
+
+\begin{document}
+\title{FluidBrushCG: A Vulkan Brush for Procedural Marble and Images}
+\author{Rahut Nopnirapath - 6731345521}
+\affiliation{\institution{Chulalongkorn University}\country{Thailand}}
+
+\begin{abstract}
+FluidBrushCG is an interactive Vulkan application that deforms a procedural
+marble field or an imported image using a finite-stroke reverse mapping
+inspired by a subset of Mixwell. It composes stroke segments on the GPU and
+samples the original source once per output pixel. We describe resource
+synchronization, measure two GPU timestamp intervals, compare midpoint and
+Euler integration against a smaller-step CPU reference, and vary canvas
+resolution and brush radius. On one laptop GPU, a 4K heavy-stroke case exceeds
+the 16.67 ms budget in the compute interval alone. Four shader
+optimization attempts did not produce a reliable speedup and were reverted. These
+results are specific to the stated workload and do not establish physical
+accuracy or reproduce the complete research system.
+\end{abstract}
+\maketitle
+
+\section{Introduction and Scope}
+Marble patterns can be created by pulling a tine through colored fluid. An
+interactive digital analogue needs to transform a source image while retaining
+detail at the chosen output resolution. FluidBrushCG evaluates each output
+pixel independently in a compute shader, avoiding repeated resampling of the
+previous output. The implementation borrows the finite-stroke reverse-drift
+idea and a regularized body-frame brush from Mixwell~\cite{mixwell}; it does
+not implement all brush families, the supplemental solvers, or the complete
+progressive rendering system of that work. The procedural marble field,
+interactive application, GPU integration, and evaluation are project-specific.
+
+The application accepts mouse strokes, adjustable radii, reset, and an optional
+imported image. The source is procedural by default, rather than a fixed
+raster. Resolution independence here means evaluating the chosen mapping at a
+requested practical resolution; it does not imply infinite physical detail,
+memory, or speed. An imported image still has a finite source resolution.
+
+\section{Method}
+\subsection{Reverse Composition}
+The canvas uses two units along its shorter side. Cursor motion is represented
+as finite segments, each storing its endpoints and brush radius $\epsilon$.
+For each pixel, the shader visits segments in reverse chronological order,
+updates the source coordinate using the reverse-drift approximation, and then
+evaluates the procedural marble field or samples the imported image once.
+The marble field uses deterministic trigonometric warping and smooth
+thresholds; it is not an asset from Mixwell.
+
+For a segment, adaptive midpoint integration advances in body coordinates
+using step size $\min(L, 0.1\max(\epsilon,\lVert r\rVert))$, where $L$ is
+remaining path length and $r$ is the relative coordinate. The implementation
+limits influence to ten brush radii with a smooth fade in the outer tenth.
+It also uses a 1024-iteration guard and divides long interactive movements
+into smaller segments. These are practical approximations, not a claim of
+exact reproduction. The baseline uses adaptive Euler with the same step-size
+controller and kernel but one field evaluation per step.
+
+Imported images are decoded to RGBA8 and sampled as sRGB, with alpha
+composited over white after fitting within the canvas. Embedded color profiles
+and EXIF orientation are not applied. The window can stretch the canvas if
+their aspect ratios differ.
+
+\subsection{Vulkan Pipeline and Synchronization}
+The CPU owns the stroke history and writes a host-visible storage buffer for
+the current frame slot. A fence is waited before reusing that slot. The
+compute descriptor supplies the stroke buffer, optional sampled source, and
+one of two storage canvas images. The compute shader writes the canvas in
+\texttt{GENERAL} layout. An image barrier makes compute storage writes visible
+to fragment sampling; a fullscreen triangle reads the canvas and writes a
+swapchain image. Before reusing an output image, a barrier orders previous
+compute and fragment accesses with the next compute write.
+
+The acquire semaphore gates swapchain use at color attachment output. A
+render-finished semaphore is associated with each swapchain image because
+presentation may still use it after a frame fence signals. Image layout
+transitions bracket color attachment rendering. Resize waits for outstanding
+device work before replacing resources, and capture uses transfer barriers
+and a host-visible readback buffer. The implementation uses Vulkan 1.3
+dynamic rendering and synchronization2.
+
+\begin{figure}
+\centering
+\fbox{\parbox{0.87\columnwidth}{\centering
+CPU strokes $\rightarrow$ frame-slot storage buffer\\
+$\downarrow$\\
+Compute: source + strokes $\rightarrow$ canvas image\\
+$\downarrow$ compute-write / fragment-read barrier\\
+Graphics: sample canvas $\rightarrow$ swapchain image\\
+$\downarrow$ render-finished semaphore\\
+Present
+}}
+\caption{Main pipeline and principal GPU dependencies. Acquire and
+per-frame fences are described in the text.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Experimental Setup}
+Experiments used Windows, an NVIDIA GeForce RTX 4060 Laptop GPU with driver
+610.91, Vulkan SDK 1.4.363.0, and a Debug build with Khronos validation
+enabled. The application requested immediate presentation with
+\texttt{--no-vsync}; the selected mode and validation status were logged.
+The swapchain window was 1280$\times$720 even when the canvas was 4K.
+The desktop compositor may still influence presentation.
+
+The procedural input and deterministic sinusoidal demo stroke were fixed.
+Unless stated otherwise, we used midpoint, eight segments, radius 0.07, and
+step scale 0.1. Each performance configuration was run three times, each
+with 30 warm-up frames followed by 200 measured frames. The stress case used
+10 warm-up and 50 measured frames. The run order was not randomized. Tables
+report the median of the three per-run medians; individual interquartile
+ranges (IQR) and raw per-frame samples are retained with the project results.
+GPU timestamps bracket the compute dispatch and the fragment stage interval.
+These are not total frame time and should not be added as a substitute for it.
+
+Quality evaluation uses a 64$\times$36 GPU RGB capture in linear space
+compared with a CPU float64 midpoint reference at step scale 0.025. The CPU
+reference shares the kernel and localization approximation, so it checks
+numerical consistency rather than physical truth. We compute PSNR over the
+whole image and over pixels whose reference reverse path enters the influence
+region. The GPU canvas is quantized to eight bits per channel. Larger
+images and imported sources were not evaluated against this reference.
+
+\subsection{Metrics and Measurement Boundaries}
+Let $x_i$ and $y_i$ denote corresponding linear RGB values in $[0,1]$ in
+the candidate and reference. The mean squared error is the average of
+$(x_i-y_i)^2$ across the selected color components, and
+$\operatorname{PSNR}=10\log_{10}(1/\operatorname{MSE})$ dB for nonzero
+MSE. The peak is one because the data are normalized. The affected-pixel
+mask is formed from the reference reverse path, not separately from each
+candidate; the number of selected pixels is reported. The evaluator also
+produces a global SSIM-like statistic over the flattened RGB values. We do
+not interpret that statistic as a local-window or perceptual metric.
+
+The CPU and GPU do not use identical arithmetic. The CPU reference uses
+float64, whereas the GPU implementation uses shader floating point and
+stores RGBA8 before readback. The comparison therefore includes numerical
+integration error, arithmetic differences, and quantization. It is not a
+controlled measurement of integration error alone. A finite-step reference
+is itself approximate. A stronger study would check convergence at several
+reference step sizes, use an independently derived reference, and evaluate
+more stroke geometries, including those near the edge of the influence mask.
+
+The compute timestamp interval begins immediately before dispatch and ends
+immediately after it at the compute shader pipeline stage. It does not cover
+the CPU update, all resource barriers, display composition, or input-to-photon
+delay. The fragment-stage interval brackets the draw at that stage and is
+also not the total graphics-pass cost. Timestamp samples are collected only
+after the associated frame fence, and warm-up samples are omitted from CSV
+statistics. The CSV records GPU identifiers, driver version, active segment
+count, radius, resolution, integrator, validation, and presentation mode.
+External GPU load, clock frequency, power policy and temperature were not
+held fixed, which limits the precision of small differences.
+
+\section{Results}
+\subsection{Profiling and Workload Ablations}
+Table~\ref{tab:timing} varies canvas resolution at fixed 16:9 aspect and
+varies radius at 1080p. These are workload and parameter ablations, not
+removal of algorithm components. In the 1080p radius-0.07 case, the median
+fragment interval was 0.009216 ms, much smaller than the compute interval.
+This identifies compute as the larger of the two measured intervals, not
+necessarily the system-wide bottleneck or a specific expensive instruction.
+
+\begin{table}
+\caption{Compute time: median of three per-run medians.}
+\label{tab:timing}
+\begin{tabular}{lrr}
+\toprule
+Canvas & Radius & Compute (ms) \\
+\midrule
+1280$\times$720 & 0.07 & 0.207808 \\
+1920$\times$1080 & 0.07 & 0.422528 \\
+3840$\times$2160 & 0.07 & 1.974080 \\
+1920$\times$1080 & 0.12 & 0.633600 \\
+1920$\times$1080 & 0.17 & 0.862688 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At 4K and radius 0.07, three readings of the window title after startup
+reported 473.8, 452.7, and 482.1 FPS. These are application presentation
+rates for a static demo, not display refresh rates, user-input latency, or
+the frame rate of the heavier case below. At 1080p with 128 segments and
+radius 0.07, the median of run medians was 2.716144 ms. The more finely
+segmented demo path is not strictly identical to the eight-segment path.
+
+At 4K, radius 0.22, and 128 segments, the three compute medians were 20.362,
+20.779, and 20.813 ms, with IQRs of 0.466, 0.528, and 0.514 ms. Compute
+alone exceeded the 16.67 ms total-frame budget for 60 FPS. This is a measured
+failure of that budget for the specified workload; we did not measure actual
+displayed FPS or input latency for it.
+
+\subsection{Integrator Comparison and Visual QA}
+At 1080p/radius 0.07/eight segments, Euler's median of three compute medians
+was 0.320240 ms, compared with 0.422528 ms for midpoint. This comparison
+changes the numerical method, so it is not a before/after optimization of
+midpoint. On the 64$\times$36 capture, Table~\ref{tab:quality} shows lower
+PSNR for Euler under these settings. Figure~\ref{fig:comparison} compares
+the two GPU images; its difference panel is not a comparison with the CPU
+reference. PSNR measures pixel error, not perceptual sharpness.
+
+\begin{table}
+\caption{GPU PSNR against the smaller-step CPU reference.}
+\label{tab:quality}
+\begin{tabular}{lrrrr}
+\toprule
+Method & Radius & Pixels & All dB & Affected dB \\
+\midrule
+Midpoint & 0.07 & 1318 & 58.721 & 58.668 \\
+Euler & 0.07 & 1318 & 43.830 & 41.464 \\
+Midpoint & 0.12 & 2228 & 55.903 & 55.812 \\
+Midpoint & 0.17 & 2304 & 58.526 & 58.526 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}
+\includegraphics[width=\columnwidth]{comparison.png}
+\caption{Left: midpoint; center: Euler; right: absolute difference multiplied
+by eight in linear RGB, converted to sRGB. Nearest-neighbor enlargement
+reveals individual pixels; it does not add detail.}
+\label{fig:comparison}
+\end{figure}
+
+The affected region changes with radius, and therefore its PSNR values are
+not directly comparable as a pure effect of radius. The reference uses the
+same underlying model and mask; it cannot establish correspondence to
+Mixwell's output or incompressibility. A task-specific sharpness metric and
+larger-scale quality comparisons remain future work.
+
+\subsection{Attempted Optimization}
+Three initial alternatives were measured separately against the original 1080p,
+radius-0.07 midpoint shader: squared-distance rejection, a 16$\times$8
+workgroup instead of 8$\times$8, and algebraic factoring of the kernel.
+Their medians of three medians were respectively 0.452560, 0.434864, and
+0.443712 ms, versus 0.422528 ms before modification. The alternative runs
+often exhibited much larger IQRs, and measurements were not interleaved;
+small performance changes cannot be attributed confidently to the code
+alone. All four 64$\times$36 test captures matched byte for byte, which is
+not proof of equivalence for all inputs. The alternatives were reverted; no
+successful optimization claim is made. Future work should isolate GPU
+clocks and background load, interleave variants, and inspect shader behavior
+with a GPU profiler before selecting an optimization.
+
+A fourth candidate tested a bounding rectangle expanded by the influence
+radius before evaluating the precise segment distance. The per-run results
+from three interleaved pairs are shown in Table~\ref{tab:interleaved}. The
+candidate did not consistently improve paired runs, and the longer-stroke
+results varied substantially. It too was reverted rather than claimed as a
+speedup.
+
+\begin{table}
+\caption{Interleaved baseline and bounding-box trial, 1080p/radius 0.07.}
+\label{tab:interleaved}
+\begin{tabular}{rrrr}
+\toprule
+Segments & Run & Baseline ms & Candidate ms \\
+\midrule
+8 & 1 & 0.441200 & 0.417552 \\
+8 & 2 & 0.422816 & 0.432752 \\
+8 & 3 & 0.422512 & 0.417280 \\
+128 & 1 & 2.333008 & 2.802576 \\
+128 & 2 & 2.715200 & 2.794000 \\
+128 & 3 & 2.703072 & 2.392416 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Validation and Limitations}
+Khronos synchronization validation was configured via the SDK layer
+settings. A separate intentionally unsynchronized pair of buffer fills was
+recorded but not submitted; the layer reported the expected write-after-write
+hazard. A control without that setting did not report it. The regular GPU
+regression covering strokes, imported image, reset, and renderer resize, and
+a 60-frame application run with capture, produced no validation errors or
+warnings in their logs. This covers only the exercised cases; an actual
+interactive window resize and mouse-drag session still require verification.
+
+A RenderDoc 1.47 frame capture was obtained and replayed once. Since the
+target window could not be reliably focused for a key trigger, an isolated
+copy of the application was instrumented solely to call the RenderDoc API
+after the second frame. The captured third frame used a 256$\times$144 canvas,
+eight demo segments and FIFO presentation; it is not a performance run.
+Inspection of the exported capture identified dispatch, pipeline barrier,
+draw and present commands. The portable layer produced loader warnings, so
+the clean validation runs are reported separately. Other
+limitations include the finite influence radius, the integration guard,
+memory/compute growth with stroke history, and the absence of an undo stack.
+The direct-color-mixing baseline in the original proposal was not implemented;
+Euler is the reported numerical baseline instead.
+
+\subsection{Resource and Lifecycle Reasoning}
+Each frame slot has its own command pool, command buffer, acquire semaphore,
+and in-flight fence. Two canvas images allow the application to alternate
+compute destinations, but they are not a feedback simulation: the next
+frame recomputes from the source and retained segment history. The storage
+buffer grows geometrically subject to the selected device's storage-buffer
+range and available memory. Growth currently waits for device idle before
+replacing buffers; it can therefore cause a stall even if the steady-state
+compute timing is low.
+
+The source image is uploaded once rather than reuploaded with every stroke.
+It is a sampled resource, distinct from the writable output canvases.
+Descriptor sets select the appropriate frame-slot stroke buffer and output
+image; graphics descriptors refer to a sampled canvas. The history is
+composed in reverse order, so reducing the list to a single image update
+would change the method and potentially introduce repeated interpolation.
+The output image barrier after dispatch establishes the required
+write-to-read dependency; presentation synchronization alone does not
+replace this dependency.
+
+On reset, the stroke list is cleared and the original source is rendered
+again. On canvas resize, image resources and descriptors are recreated
+after outstanding GPU work has completed. Capturing introduces additional
+image layout transitions and transfer work, so we do not enable capture
+during the timing experiments. These choices favor correctness and
+traceability over claims of maximal throughput.
+
+\section{Reproducibility and AI Use}
+The repository includes executable commands, GPU CSV profiles, captures,
+quality JSON, validation settings, logs, and a Thai results explanation.
+Exact settings and raw per-run IQRs should be retained when presenting these
+numbers. The student must replace the placeholder author information and
+independently review the report, citations, measured data, and submission
+requirements. AI assistance was used to develop and revise application and
+shader code, tests, experiment scripts, and documentation; the project owner
+is responsible for verifying and explaining all submitted work.
+
+\subsection{AI-use Log and Follow-up}
+AI assistance was used for the Vulkan application, shader integration,
+numerical evaluator, GPU test, and written material. The project owner
+requested that brush-size increments be changed to 0.05 and that an input
+image be selectable before launching the program; the resulting behavior
+and limitations are documented in the repository. During this evaluation,
+AI-assisted changes added a presentation-mode option and explicit metadata.
+The default FIFO path was retained and both selected modes were checked on
+the test machine. This is not a test of devices that lack immediate mode.
+
+An initial check for the synchronization probe expected a different
+diagnostic spelling from the installed layer; the observed
+\texttt{WRITE\_AFTER\_WRITE} diagnostic was then checked explicitly, with a
+separate clean regression run and an unconfigured control. Four shader
+optimization attempts were measured and rejected as inconclusive rather
+than presented as successful improvements. The RenderDoc capture used a
+separate, temporarily instrumented source copy; no capture-trigger code was
+added to the normal application. An initial report compilation exposed a
+missing country field in the placeholder affiliation, which was corrected.
+These entries document the interventions and checks performed, not a claim
+that every generated line was independently verified by the student.
+
+\begin{thebibliography}{9}
+\bibitem{mixwell}
+Doug L. James and Ethan James. 2026.
+Mixwell: Sharp 2D Fluid Brushes for Progressive Physics-Based Mixing.
+\emph{ACM Transactions on Graphics} 45, 4, Article 79, 18 pages.
+\url{https://doi.org/10.1145/3811312}
+
+\bibitem{vulkan}
+Khronos Group. Vulkan Specification.
+\url{https://registry.khronos.org/vulkan/specs/latest/html/vkspec.html}
+\end{thebibliography}
+\end{document}

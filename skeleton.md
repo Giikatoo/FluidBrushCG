@@ -3,7 +3,7 @@
 This document records the current implementation and the subset of
 *Mixwell: Sharp 2D Fluid Brushes for Progressive Physics-Based Mixing* used
 by the project. Paper equation numbers below refer to the local
-`mixwell-2026-paper.pdf`; the supplemental solver and full paper pipeline are
+[paper](mixwell-2026-paper.pdf); the supplemental solver and full paper pipeline are
 not reproduced.
 
 ## What the Application Does
@@ -93,7 +93,9 @@ segment.
   the independent CPU numerical reference.
 - Two offscreen images alternate as compute output targets for frame
   synchronization. They are not fed back as the next frame's source texture;
-  each pass recomputes from the source field and full stored RDF list.
+  each pass recomputes from the source field and full stored RDF list, even
+  when the input has not changed. Every pixel checks all stored segments;
+  the influence cutoff skips integration, not the segment-distance check.
 
 ## Vulkan and Source Layout
 
@@ -109,11 +111,12 @@ segment.
 | `shaders/fullscreen.*` | Present the computed canvas |
 | `CMakeLists.txt` | C++20 build, GLFW and stb FetchContent, `glslc` SPIR-V compilation |
 
-Build requirements: CMake 3.24+, Vulkan SDK 1.3+ with `glslc`, C++20 compiler,
-and Git for GLFW FetchContent.
+The following Windows build requires CMake 3.24+, Ninja, Vulkan SDK 1.3+ with
+`glslc`, a configured C++20 compiler environment, and Git for GLFW and stb
+FetchContent.
 
 ```powershell
-cmake -S . -B out/build -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B out/build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build out/build
 .\out\build\FluidBrushCG.exe --validation
 ```
@@ -122,4 +125,6 @@ cmake --build out/build
 
 This application uses one finite-stroke brush, not the paper's complete
 progressive rendering system, other brush families, or supplemental solvers.
-Measured values and limitations are recorded in `current.md`.
+An accessible calculation walkthrough, measured values and limitations are in
+[manual.md](manual.md); detailed evidence is in
+[results.md](evaluation/2026-12-06/results.md).

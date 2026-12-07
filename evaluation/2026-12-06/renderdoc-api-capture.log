@@ -1,0 +1,20 @@
+Launching 'C:\Users\Admin\.copilot\session-state\287b0ada-ae86-4d5e-93d5-ac866de156c7\files\capture-source\build\FluidBrushCG.exe' with params: --frames 8 --resolution 256x144 --demo-segments 8
+renderdoccmd.exe : [vulkan warning] Found pre_instance_functions section in explicit layer from "C:\Users\Admin\.copilo
+t\session-state\287b0ada-ae86-4d5e-93d5-ac866de156c7\files\renderdoc-1.47\RenderDoc_1.47_64\renderdoc.json". This 
+section is only valid in implicit layers. The section will be ignored
+At line:2 char:450
++ ... doc-frame'; & "$renderdoc\renderdoccmd.exe" capture -w -c "$out" "$ap ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([vulkan warning...will be ignored:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[vulkan warning] env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_RENDERDOC_Capture"
+[vulkan warning] env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_RENDERDOC_Capture"
+GPU: NVIDIA GeForce RTX 4060 Laptop GPU
+Validation: on
+Present mode: fifo
+Swapchain: 1280x720, Canvas: 256x144, 3 images
+Controls: left drag draws; [ and ] change brush size; R resets; Esc quits.
+Triggered RenderDoc capture after frame 2
+'C:\Users\Admin\.copilot\session-state\287b0ada-ae86-4d5e-93d5-ac866de156c7\files\capture-source\build\FluidBrushCG.exe
+' finished executing.
