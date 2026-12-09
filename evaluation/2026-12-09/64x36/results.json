@@ -1,0 +1,49 @@
+{
+  "settings": {
+    "width": 64,
+    "height": 36,
+    "segments": 32,
+    "radius": 0.07,
+    "alpha": 0.1,
+    "integrator": "CPU float64 midpoint",
+    "source": "procedural marble sampled once at pixel centers",
+    "filter": "bilinear in linear RGB, clamp-to-edge",
+    "repeated_storage": "float64; no intermediate 8-bit quantization",
+    "single_sample_reference": "same discrete source raster and transforms",
+    "note": "CPU controlled experiment, not app GPU performance or Clip Studio"
+  },
+  "results": [
+    {
+      "segments": 1,
+      "psnr_db": "infinity",
+      "mse_linear_rgb": 0.0,
+      "single_sample_edge_energy": 0.05147928703908682,
+      "repeated_edge_energy": 0.05147928703908682,
+      "repeated_vs_single_edge_energy_ratio": 1.0
+    },
+    {
+      "segments": 8,
+      "psnr_db": 42.250085442079886,
+      "mse_linear_rgb": 5.956504247266926e-05,
+      "single_sample_edge_energy": 0.049417468607350905,
+      "repeated_edge_energy": 0.04888609833458943,
+      "repeated_vs_single_edge_energy_ratio": 0.9892473190607252
+    },
+    {
+      "segments": 16,
+      "psnr_db": 35.745553230949035,
+      "mse_linear_rgb": 0.0002663450788457824,
+      "single_sample_edge_energy": 0.04860038713886794,
+      "repeated_edge_energy": 0.04669516179597769,
+      "repeated_vs_single_edge_energy_ratio": 0.9607981447257536
+    },
+    {
+      "segments": 32,
+      "psnr_db": 32.845134844928495,
+      "mse_linear_rgb": 0.0005193815468791638,
+      "single_sample_edge_energy": 0.04681343473806126,
+      "repeated_edge_energy": 0.043146106811788994,
+      "repeated_vs_single_edge_energy_ratio": 0.9216607807824326
+    }
+  ]
+}
