@@ -2,8 +2,10 @@
 
 .\out\build\FluidBrushCG.exe --resolution 1920x1080 --image "C:\Users\Admin\Downloads\latte.png"
 
+.\out\build\FluidBrushCG.exe --image "C:\Users\Admin\Downloads\pinkiepie.png"
+
 .\out\build\FluidBrushCG.exe --resolution 3840x2160 --demo-segments 8
 
 .\out\build\FluidBrushCG.exe --resolution 3840x2160 --demo-segments 128 --brush-radius 0.22
 
-.\out\build\FluidBrushCG.exe --resolution 1920x1080 --image "C:\Users\Admin\Downloads\latte.png" --repeated-resampling
+.\out\build\FluidBrushCG.exe --resolution 3840x2160 --repeated-resampling

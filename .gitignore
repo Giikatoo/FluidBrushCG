@@ -4,3 +4,6 @@ __pycache__/
 *.spv
 *.pyc
 .vs/
+*.txt
+!/CMakeLists.txt
+!/evaluation/2026-12-06/vk_layer_settings.txt
