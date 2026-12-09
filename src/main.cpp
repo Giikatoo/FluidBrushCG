@@ -52,13 +52,14 @@ void printUsage() {
         "Usage: FluidBrushCG [--validation] [--frames N] [--resolution WxH] "
         "[--demo-segments N] [--profile FILE.csv] [--warmup N]\n"
         "         [--integrator midpoint|euler] [--capture FILE.ppm] [--brush-radius N]\n"
-        "         [--image FILE] [--no-vsync]\n"
+        "         [--image FILE] [--no-vsync] [--repeated-resampling]\n"
         "  --validation  enable the Khronos validation layer (default in Debug builds)\n"
         "  --frames N    exit after N presented frames (smoke testing)\n"
         "  --resolution  evaluate the canvas at WxH (default: match window)\n"
         "  --demo-segments N create a deterministic stroke with N segments\n"
         "  --profile CSV export GPU compute/graphics timestamps after warm-up\n"
         "  --no-vsync    use immediate presentation if supported (may tear)\n"
+        "  --repeated-resampling  experiment: resample the previous canvas for each segment\n"
         "  --warmup N    frames excluded from profile statistics (default: 30)\n"
         "  --integrator  midpoint (default) or adaptive Euler baseline\n"
         "  --capture PPM save the final GPU canvas as a binary PPM image\n"
@@ -75,6 +76,8 @@ bool parseArguments(int argc, char** argv, ApplicationOptions& options) {
             options.validation = true;
         } else if (std::strcmp(argv[i], "--no-vsync") == 0) {
             options.noVsync = true;
+        } else if (std::strcmp(argv[i], "--repeated-resampling") == 0) {
+            options.repeatedResampling = true;
         } else if (std::strcmp(argv[i], "--resolution") == 0 && i + 1 < argc) {
             if (!parseResolution(argv[++i], options.canvasWidth, options.canvasHeight)) {
                 return false;

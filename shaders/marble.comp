@@ -14,6 +14,7 @@ layout(std430, set = 0, binding = 1) readonly buffer StrokeBuffer {
 } strokeBuffer;
 
 layout(set = 0, binding = 2) uniform sampler2D sourceImage;
+layout(set = 0, binding = 3) uniform sampler2D previousCanvas;
 
 layout(push_constant) uniform Parameters {
     vec2 resolution;
@@ -21,6 +22,8 @@ layout(push_constant) uniform Parameters {
     float alpha;
     uint segmentCount;
     uint integratorMode;
+    uint segmentOffset;
+    uint resamplePrevious;
 } parameters;
 
 vec4 marble(vec2 uv) {
@@ -93,7 +96,7 @@ void main() {
     float domainScale = 2.0 / min(parameters.resolution.x, parameters.resolution.y);
     vec2 p = (vec2(pixel) + 0.5 - 0.5 * parameters.resolution) * domainScale;
     for (int i = int(parameters.segmentCount) - 1; i >= 0; --i) {
-        StrokeSegment segment = strokeBuffer.segments[i];
+        StrokeSegment segment = strokeBuffer.segments[parameters.segmentOffset + uint(i)];
         vec2 a = segment.coordinates.xy;
         vec2 b = segment.coordinates.zw;
         float maximumInfluenceDistance = 10.0 * segment.epsilon;
@@ -108,7 +111,9 @@ void main() {
 
     vec2 sourceUv = clamp(0.5 + p / (domainScale * parameters.resolution),
                           vec2(0.0), vec2(1.0));
-    if (parameters.useSourceImage == 0) {
+    if (parameters.resamplePrevious != 0) {
+        imageStore(destinationImage, pixel, textureLod(previousCanvas, sourceUv, 0.0));
+    } else if (parameters.useSourceImage == 0) {
         imageStore(destinationImage, pixel, marble(sourceUv));
     } else {
         vec2 imageSize = vec2(textureSize(sourceImage, 0));

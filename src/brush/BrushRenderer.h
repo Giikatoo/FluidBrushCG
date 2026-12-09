@@ -3,6 +3,7 @@
 #include <vulkan/vulkan.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -38,6 +39,7 @@ public:
     void recordCapture(VkCommandBuffer commandBuffer);
     void writeCapturePpm(const std::string& path) const;
     void setEulerBaseline(bool enabled) { eulerBaseline_ = enabled; }
+    void setRepeatedResampling(bool enabled);
     void setBrushRadius(float radius) { brushRadius_ = radius; }
     VkExtent2D extent() const { return extent_; }
     void seedDemoStroke(uint32_t segmentCount);
@@ -62,6 +64,8 @@ private:
         float alpha;
         uint32_t segmentCount;
         uint32_t integratorMode;
+        uint32_t segmentOffset;
+        uint32_t resamplePrevious;
     };
 
     struct alignas(16) StrokeSegment {
@@ -80,7 +84,7 @@ private:
         VkDeviceMemory memory = VK_NULL_HANDLE;
         void* mapped = nullptr;
     };
-    static_assert(sizeof(PushConstants) == 24);
+    static_assert(sizeof(PushConstants) == 32);
     static_assert(sizeof(StrokeSegment) == 32);
 
     void createImageResources(VkExtent2D extent);
@@ -124,6 +128,9 @@ private:
     bool imageLayoutsInitialized_ = false;
     float brushRadius_ = kBrushEpsilon;
     bool eulerBaseline_ = false;
+    bool repeatedResampling_ = false;
+    bool repeatedInitialized_ = false;
+    std::size_t processedSegments_ = 0;
     bool captureEnabled_ = false;
     bool hasCaptureData_ = false;
     bool imageHasBeenUsed_[2] = {false, false};

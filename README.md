@@ -37,7 +37,8 @@ cmake --build out/build
 
 Options include `--validation`, `--frames N`, `--resolution WxH`,
 `--brush-radius N`, `--demo-segments N`, `--integrator midpoint|euler`,
-`--profile FILE.csv --warmup N`, `--capture FILE.ppm`, `--image FILE`, and
+`--profile FILE.csv --warmup N`, `--capture FILE.ppm`, `--image FILE`,
+`--repeated-resampling`, and
 `--no-vsync`. The latter requests immediate presentation for profiling and
 fails if the surface does not support it; it may cause tearing. The default
 remains FIFO (VSync). The default integrator is adaptive midpoint; `euler` is
@@ -56,6 +57,15 @@ is the canvas compute pass only, not GPU utilization or total frame time.
 used when it was drawn, so changing the size does not alter earlier strokes.
 The canvas uses two units along its shorter side. The output is scaled to fill
 the window, which can stretch it if the canvas and window aspect ratios differ.
+
+`--repeated-resampling` enables an experimental comparison mode. Each new
+stroke segment deforms and bilinearly samples the previous RGBA8 canvas,
+instead of composing all segments before sampling the original. No resampling
+is performed on idle frames. Reset restores the source; resizing the canvas
+replays the stored segments at the new size. The title marks this mode as
+`[repeated]`. Its idle compute timing is not directly comparable to the
+default mode, which recomputes every frame. This experiment does not model
+other applications or establish that either mode is always faster or sharper.
 
 To start with your own image instead of procedural marble:
 

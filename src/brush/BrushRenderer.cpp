@@ -126,6 +126,23 @@ BrushRenderer::BrushRenderer(const VulkanContext& context, VkExtent2D extent,
 
 BrushRenderer::~BrushRenderer() { destroy(); }
 
+void BrushRenderer::setRepeatedResampling(bool enabled) {
+    if (enabled) {
+        VkFormatProperties properties{};
+        vkGetPhysicalDeviceFormatProperties(context_.physicalDevice(), kCanvasFormat, &properties);
+        if ((properties.optimalTilingFeatures &
+             VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) == 0) {
+            throw std::runtime_error(
+                "GPU canvas format does not support linear filtering for repeated resampling");
+        }
+    }
+    if (repeatedResampling_ != enabled) {
+        repeatedResampling_ = enabled;
+        repeatedInitialized_ = false;
+        processedSegments_ = 0;
+    }
+}
+
 void BrushRenderer::createSourceImage(const std::string& path) {
     std::vector<unsigned char> fileBytes;
     std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> decoded(nullptr, stbi_image_free);
@@ -401,8 +418,10 @@ void BrushRenderer::recordCapture(VkCommandBuffer commandBuffer) {
 
     VkImageMemoryBarrier2 toTransfer{};
     toTransfer.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
-    toTransfer.srcStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-    toTransfer.srcAccessMask = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+    toTransfer.srcStageMask =
+        VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+    toTransfer.srcAccessMask =
+        VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
     toTransfer.dstStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
     toTransfer.dstAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT;
     toTransfer.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
@@ -441,7 +460,8 @@ void BrushRenderer::recordCapture(VkCommandBuffer commandBuffer) {
     toSampling.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
     toSampling.srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
     toSampling.srcAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT;
-    toSampling.dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+    toSampling.dstStageMask =
+        VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
     toSampling.dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
     toSampling.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
     toSampling.newLayout = VK_IMAGE_LAYOUT_GENERAL;
@@ -548,6 +568,8 @@ void BrushRenderer::createImageResources(VkExtent2D extent) {
     imageHasBeenUsed_[1] = false;
     currentImage_ = 0;
     nextImage_ = 0;
+    repeatedInitialized_ = false;
+    processedSegments_ = 0;
 }
 
 void BrushRenderer::destroyImageResources() noexcept {
@@ -643,6 +665,8 @@ void BrushRenderer::seedDemoStroke(uint32_t segmentCount) {
     }
     ensureStrokeBufferCapacity(segmentCount);
     strokeSegments_.clear();
+    repeatedInitialized_ = false;
+    processedSegments_ = 0;
     strokeSegments_.reserve(segmentCount);
     constexpr float kPi = 3.14159265358979323846F;
     for (uint32_t i = 0; i < segmentCount; ++i) {
@@ -670,12 +694,14 @@ void BrushRenderer::uploadStrokeSegments(uint32_t frameSlot) {
 void BrushRenderer::createDescriptors() {
     const VkDevice device = context_.device();
 
-    std::array<VkDescriptorSetLayoutBinding, 3> computeBindings{};
+    std::array<VkDescriptorSetLayoutBinding, 4> computeBindings{};
     computeBindings[0] = {0, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1,
                           VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     computeBindings[1] = {1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1,
                           VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     computeBindings[2] = {2, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
+                          VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    computeBindings[3] = {3, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
                           VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo computeLayoutInfo{};
     computeLayoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
@@ -720,7 +746,7 @@ void BrushRenderer::createDescriptors() {
             "vkCreatePipelineLayout(graphics)");
 
     const std::array<VkDescriptorPoolSize, 3> poolSizes = {{
-        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2 + kFramesInFlight * 2},
+        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2 + kFramesInFlight * 4},
         {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, kFramesInFlight * 2},
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, kFramesInFlight * 2},
     }};
@@ -774,7 +800,9 @@ void BrushRenderer::updateDescriptors() {
                 strokeBuffers_[frame].buffer, 0, sizeof(StrokeSegment) * strokeBufferCapacity_};
             VkDescriptorImageInfo sourceInfo{sampler_, sourceImage_.view,
                                              VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-            std::array<VkWriteDescriptorSet, 3> computeWrites{};
+            VkDescriptorImageInfo previousInfo{sampler_, images_[1 - output].view,
+                                               VK_IMAGE_LAYOUT_GENERAL};
+            std::array<VkWriteDescriptorSet, 4> computeWrites{};
             computeWrites[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             computeWrites[0].dstSet = computeSets_[setIndex];
             computeWrites[0].dstBinding = 0;
@@ -793,6 +821,12 @@ void BrushRenderer::updateDescriptors() {
             computeWrites[2].descriptorCount = 1;
             computeWrites[2].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
             computeWrites[2].pImageInfo = &sourceInfo;
+            computeWrites[3].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            computeWrites[3].dstSet = computeSets_[setIndex];
+            computeWrites[3].dstBinding = 3;
+            computeWrites[3].descriptorCount = 1;
+            computeWrites[3].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            computeWrites[3].pImageInfo = &previousInfo;
             vkUpdateDescriptorSets(context_.device(),
                                    static_cast<uint32_t>(computeWrites.size()),
                                    computeWrites.data(), 0, nullptr);
@@ -933,6 +967,8 @@ void BrushRenderer::compute(VkCommandBuffer commandBuffer, const BrushInput& inp
     if (input.reset) {
         strokeSegments_.clear();
         nextImage_ = 0;
+        repeatedInitialized_ = false;
+        processedSegments_ = 0;
     }
     if (input.strokeActive) {
         const float minimumDimension =
@@ -981,50 +1017,61 @@ void BrushRenderer::compute(VkCommandBuffer commandBuffer, const BrushInput& inp
         imageLayoutsInitialized_ = true;
     }
 
-    const uint32_t output = nextImage_;
-    std::vector<VkImageMemoryBarrier2> barriers;
-    barriers.reserve(1);
-    if (imageHasBeenUsed_[output]) {
-        barriers.push_back(imageBarrier(
-            images_[output].image,
-            VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
-            VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
-            VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT));
-    }
-    if (!barriers.empty()) {
-        pipelineBarrier(commandBuffer, barriers);
-    }
-
-    PushConstants constants{{static_cast<float>(extent_.width),
-                             static_cast<float>(extent_.height)},
-                            useSourceImage_ ? 1U : 0U,
-                            BrushRenderer::kAdaptiveStepScale,
-                            static_cast<uint32_t>(strokeSegments_.size()),
-                            eulerBaseline_ ? 1U : 0U};
-    vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, computePipeline_);
-    vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_COMPUTE,
-                            computePipelineLayout_, 0, 1,
-                            &computeSets_[frameSlot * 2 + output], 0, nullptr);
-    vkCmdPushConstants(commandBuffer, computePipelineLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0,
-                       sizeof(constants), &constants);
     if (timestampPool != VK_NULL_HANDLE) {
         vkCmdWriteTimestamp2(commandBuffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
                              timestampPool, queryBase);
     }
-    vkCmdDispatch(commandBuffer, (extent_.width + 7) / 8, (extent_.height + 7) / 8, 1);
+    auto dispatch = [&](uint32_t count, uint32_t offset, bool previous) {
+        const uint32_t output = nextImage_;
+        if (imageHasBeenUsed_[output]) {
+            const VkImageMemoryBarrier2 reuse = imageBarrier(
+                images_[output].image,
+                VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
+                VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+            pipelineBarrier(commandBuffer, {reuse});
+        }
+
+        const PushConstants constants{{static_cast<float>(extent_.width),
+                                       static_cast<float>(extent_.height)},
+                                      useSourceImage_ ? 1U : 0U,
+                                      BrushRenderer::kAdaptiveStepScale, count,
+                                      eulerBaseline_ ? 1U : 0U, offset, previous ? 1U : 0U};
+        vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, computePipeline_);
+        vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_COMPUTE,
+                                computePipelineLayout_, 0, 1,
+                                &computeSets_[frameSlot * 2 + output], 0, nullptr);
+        vkCmdPushConstants(commandBuffer, computePipelineLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0,
+                           sizeof(constants), &constants);
+        vkCmdDispatch(commandBuffer, (extent_.width + 7) / 8, (extent_.height + 7) / 8, 1);
+        const VkImageMemoryBarrier2 readyForSampling = imageBarrier(
+            images_[output].image, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+            VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+            VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+            VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        pipelineBarrier(commandBuffer, {readyForSampling});
+
+        imageHasBeenUsed_[output] = true;
+        currentImage_ = output;
+        nextImage_ = 1 - output;
+    };
+
+    if (repeatedResampling_) {
+        if (!repeatedInitialized_) {
+            dispatch(0, 0, false);
+            repeatedInitialized_ = true;
+        }
+        while (processedSegments_ < strokeSegments_.size()) {
+            dispatch(1, static_cast<uint32_t>(processedSegments_), true);
+            ++processedSegments_;
+        }
+    } else {
+        dispatch(static_cast<uint32_t>(strokeSegments_.size()), 0, false);
+    }
     if (timestampPool != VK_NULL_HANDLE) {
         vkCmdWriteTimestamp2(commandBuffer, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
                              timestampPool, queryBase + 1);
     }
-    const VkImageMemoryBarrier2 readyForSampling = imageBarrier(
-        images_[output].image, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
-        VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
-        VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-    pipelineBarrier(commandBuffer, {readyForSampling});
-
-    imageHasBeenUsed_[output] = true;
-    currentImage_ = output;
-    nextImage_ = 1 - output;
 }
 
 void BrushRenderer::draw(VkCommandBuffer commandBuffer, VkExtent2D extent) const {

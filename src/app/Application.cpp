@@ -89,6 +89,7 @@ Application::Application(const ApplicationOptions& options)
         renderer_.setBrushRadius(options_.brushRadius);
         renderer_.seedDemoStroke(options_.demoSegmentCount);
         renderer_.setEulerBaseline(options_.eulerBaseline);
+        renderer_.setRepeatedResampling(options_.repeatedResampling);
         if (!options_.capturePpm.empty()) {
             renderer_.enableCapture();
         }
@@ -107,6 +108,8 @@ Application::Application(const ApplicationOptions& options)
                 swapchain_.presentMode() == VK_PRESENT_MODE_IMMEDIATE_KHR ? "immediate" : "fifo",
                 swapchain_.extent().width, swapchain_.extent().height, canvas.width, canvas.height,
                 swapchain_.imageCount());
+    std::printf("Brush mode: %s\n", options_.repeatedResampling
+                    ? "experimental repeated resampling" : "reverse composition");
     std::puts("Controls: left drag draws; [ and ] change brush size; R resets; Esc quits.");
     window_.setTitle("FluidBrushCG | Brush size: loading | FPS: -- | GPU compute: --");
 }
@@ -477,13 +480,13 @@ void Application::updateWindowTitle() {
     char title[256];
     if (titleGpuSampleCount_ != 0) {
         std::snprintf(title, sizeof(title),
-                      "FluidBrushCG | Brush %.3f ([ / ]) | %.1f FPS | GPU compute %.3f ms",
-                      options_.brushRadius, titleFrameCount_ / seconds,
+                      "FluidBrushCG%s | Brush %.3f ([ / ]) | %.1f FPS | GPU compute %.3f ms",
+                      options_.repeatedResampling ? " [repeated]" : "", options_.brushRadius, titleFrameCount_ / seconds,
                       titleGpuMilliseconds_ / titleGpuSampleCount_);
     } else {
         std::snprintf(title, sizeof(title),
-                      "FluidBrushCG | Brush %.3f ([ / ]) | %.1f FPS | GPU compute N/A",
-                      options_.brushRadius, titleFrameCount_ / seconds);
+                      "FluidBrushCG%s | Brush %.3f ([ / ]) | %.1f FPS | GPU compute N/A",
+                      options_.repeatedResampling ? " [repeated]" : "", options_.brushRadius, titleFrameCount_ / seconds);
     }
     window_.setTitle(title);
     titleUpdatedAt_ = now;

@@ -257,6 +257,69 @@ int main(int argc, char** argv) {
             const auto resized = readCapture(capturePath);
             checkPixel(resized, 72, 0, 0, 255, 255, 255);
             checkPixel(resized, 72, 27, 9, 255, 0, 0);
+
+            BrushRenderer repeated(context, {64, 36}, swapchain.format());
+            repeated.setRepeatedResampling(true);
+            repeated.enableCapture();
+            commands.capture(repeated, {}, capturePath);
+            const auto repeatedOriginal = readCapture(capturePath);
+            commands.capture(repeated, first, capturePath);
+            const auto repeatedFirst = readCapture(capturePath);
+            if (repeatedFirst == repeatedOriginal) {
+                throw std::runtime_error("Repeated mode did not apply the stroke");
+            }
+            commands.capture(repeated, {}, capturePath);
+            if (readCapture(capturePath) != repeatedFirst) {
+                throw std::runtime_error("Repeated mode changed the canvas without a new stroke");
+            }
+            commands.capture(repeated, second, capturePath);
+            if (readCapture(capturePath) == repeatedFirst) {
+                throw std::runtime_error("Repeated mode did not apply the next stroke");
+            }
+            commands.capture(repeated, reset, capturePath);
+            if (readCapture(capturePath) != repeatedOriginal) {
+                throw std::runtime_error("Repeated mode reset did not restore the source");
+            }
+            repeated.seedDemoStroke(32);
+            commands.capture(repeated, {}, capturePath);
+            const auto repeatedDemo = readCapture(capturePath);
+            commands.capture(repeated, {}, capturePath);
+            if (readCapture(capturePath) != repeatedDemo) {
+                throw std::runtime_error("Repeated demo was applied more than once");
+            }
+            BrushRenderer composed(context, {64, 36}, swapchain.format());
+            composed.enableCapture();
+            composed.seedDemoStroke(32);
+            commands.capture(composed, {}, capturePath);
+            if (readCapture(capturePath) == repeatedDemo) {
+                throw std::runtime_error("Repeated demo unexpectedly matches reverse composition");
+            }
+            repeated.resize({72, 36}, swapchain.format());
+            commands.capture(repeated, {}, capturePath);
+            const auto repeatedResized = readCapture(capturePath);
+            BrushRenderer freshRepeated(context, {72, 36}, swapchain.format());
+            freshRepeated.setRepeatedResampling(true);
+            freshRepeated.enableCapture();
+            freshRepeated.seedDemoStroke(32);
+            commands.capture(freshRepeated, {}, capturePath);
+            if (readCapture(capturePath) != repeatedResized) {
+                throw std::runtime_error("Repeated mode did not replay strokes after resize");
+            }
+
+            BrushRenderer repeatedImported(context, {64, 36}, swapchain.format(),
+                                           sourcePath.string());
+            repeatedImported.setRepeatedResampling(true);
+            repeatedImported.enableCapture();
+            commands.capture(repeatedImported, {}, capturePath);
+            const auto repeatedImportedOriginal = readCapture(capturePath);
+            commands.capture(repeatedImported, first, capturePath);
+            if (readCapture(capturePath) == repeatedImportedOriginal) {
+                throw std::runtime_error("Repeated mode did not change imported image");
+            }
+            commands.capture(repeatedImported, reset, capturePath);
+            if (readCapture(capturePath) != repeatedImportedOriginal) {
+                throw std::runtime_error("Repeated mode did not reset imported image");
+            }
         }
         fs::remove(capturePath);
         fs::remove(sourcePath);

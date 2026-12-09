@@ -23,6 +23,7 @@ struct ApplicationOptions {
     bool validation = false;
     bool eulerBaseline = false;
     bool noVsync = false;
+    bool repeatedResampling = false;
     std::string profileCsv;
     std::string capturePpm;
     std::string sourceImage;
